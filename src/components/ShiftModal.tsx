@@ -70,7 +70,7 @@ const STAFF_LIST_SCROLL =
     "max-h-[min(280px,42vh)] overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch]";
 
 const TEMPLATE_LIST_SCROLL =
-    "max-h-[min(240px,30vh)] overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch]";
+    "max-h-[min(160px,22vh)] overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch]";
 
 function collectTemplateIds(shift?: Shift | null): string[] {
     if (!shift) return [];
@@ -84,6 +84,35 @@ function collectTemplateIds(shift?: Shift | null): string[] {
         if (s) ids.push(s);
     }
     return [...new Set(ids)];
+}
+
+function collectStaffTemplates(shift?: Shift | null, staffIds: string[] = []): Record<string, string[]> {
+    const mapped = shift?.staff_templates;
+    const hasMap = Boolean(mapped && Object.keys(mapped).length);
+    const shared = collectTemplateIds(shift);
+    const out: Record<string, string[]> = {};
+    for (const staffId of staffIds) {
+        const key = String(staffId);
+        if (hasMap && mapped) {
+            const entry = Object.entries(mapped).find(([id]) => String(id) === key);
+            out[key] = entry
+                ? [...new Set((entry[1] ?? []).map((id) => String(id).trim()).filter(Boolean))]
+                : [];
+        } else {
+            out[key] = [...shared];
+        }
+    }
+    return out;
+}
+
+function unionTemplateIds(byStaff: Record<string, string[]>, staffIds: string[]): string[] {
+    return [...new Set(staffIds.flatMap((id) => byStaff[id] ?? []).map(String).filter(Boolean))];
+}
+
+function toggleTemplateId(current: string[], templateId: string): string[] {
+    return templateIdSelected(current, templateId)
+        ? current.filter((id) => !templateIdSelected([id], templateId))
+        : [...current, templateId];
 }
 
 function templateIdSelected(selectedIds: string[], templateId: string): boolean {
@@ -166,7 +195,7 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
     const [isStaffPopoverOpen, setIsStaffPopoverOpen] = useState(false);
     const [newTaskTitle, setNewTaskTitle] = useState("");
     const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>("MEDIUM");
-    const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([]);
+    const [templatesByStaff, setTemplatesByStaff] = useState<Record<string, string[]>>({});
     const [staffSearch, setStaffSearch] = useState("");
     const [templateSearch, setTemplateSearch] = useState("");
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -232,14 +261,13 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
                 finalShift = { ...initialShift, date: toYMD(base) };
             }
             setShiftData(finalShift);
-            setSelectedStaffIds(
-                finalShift.staff_members?.length
-                    ? finalShift.staff_members
-                    : finalShift.staffId
-                      ? [finalShift.staffId]
-                      : [],
-            );
-            setSelectedTemplateIds(collectTemplateIds(finalShift));
+            const staffIds = finalShift.staff_members?.length
+                ? finalShift.staff_members
+                : finalShift.staffId
+                  ? [finalShift.staffId]
+                  : [];
+            setSelectedStaffIds(staffIds);
+            setTemplatesByStaff(collectStaffTemplates(finalShift, staffIds));
             setIsRecurring(finalShift.isRecurring || false);
             setFrequency(finalShift.frequency || "WEEKLY");
             setDaysOfWeek(finalShift.days_of_week ?? [0, 2, 4]);
@@ -250,8 +278,9 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
 
         const draft = buildEmptyShift(initialShift);
         setShiftData(draft);
-        setSelectedStaffIds(initialShift?.staff_members?.length ? initialShift.staff_members : []);
-        setSelectedTemplateIds(collectTemplateIds(initialShift));
+        const staffIds = initialShift?.staff_members?.length ? initialShift.staff_members : [];
+        setSelectedStaffIds(staffIds);
+        setTemplatesByStaff(collectStaffTemplates(initialShift, staffIds));
         setIsRecurring(false);
         setFrequency("WEEKLY");
         setDaysOfWeek([0, 2, 4]);
@@ -265,26 +294,24 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
         loading: templatesLoading,
     } = useTaskTemplates({ pollIntervalMs: 30_000 });
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const source = initialShift ?? shiftData;
-        const ids = collectTemplateIds(source);
-        if (!ids.length) return;
-        setSelectedTemplateIds((prev) => {
-            const merged = [...new Set([...prev, ...ids])];
-            if (merged.length === prev.length && merged.every((id, i) => id === prev[i])) {
-                return prev;
-            }
-            return merged;
-        });
-    }, [isOpen, initialShift, shiftData.id, shiftData.task_templates, shiftData.task_templates_details, templatesLoading]);
-
     const toggleStaffSelection = (staffId: string) => {
-        setSelectedStaffIds(prev =>
-            prev.includes(staffId)
-                ? prev.filter(id => id !== staffId)
-                : [...prev, staffId]
-        );
+        setSelectedStaffIds((prev) => {
+            const next = prev.includes(staffId)
+                ? prev.filter((id) => id !== staffId)
+                : [...prev, staffId];
+            return next;
+        });
+        setTemplatesByStaff((prev) => {
+            if (staffId in prev) return prev;
+            return { ...prev, [staffId]: [] };
+        });
+    };
+
+    const toggleTemplateForStaff = (staffId: string, templateId: string) => {
+        setTemplatesByStaff((prev) => ({
+            ...prev,
+            [staffId]: toggleTemplateId(prev[staffId] ?? [], templateId),
+        }));
     };
 
     const handleAddManualTask = () => {
@@ -329,14 +356,20 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
                 setIsSubmitting(false);
                 return;
             }
-            const hasTemplates = selectedTemplateIds.length > 0;
             const pendingTaskTitle = (typeof newTaskTitle === 'string' ? newTaskTitle : '').trim();
             const effectiveTasks = pendingTaskTitle
                 ? [...(shiftData.tasks || []), { title: pendingTaskTitle, priority: newTaskPriority }]
                 : (shiftData.tasks || []);
             const hasCustomTasks = effectiveTasks.length > 0;
-            if (!hasTemplates && !hasCustomTasks) {
-                toast.error(t("shift_modal.err_tasks_required"));
+            const staffMissingTemplates = selectedStaffIds.filter(
+                (id) => !(templatesByStaff[id] || []).length,
+            );
+            if (staffMissingTemplates.length > 0 && !hasCustomTasks) {
+                toast.error(
+                    selectedStaffIds.length > 1
+                        ? t("shift_modal.err_staff_templates")
+                        : t("shift_modal.err_tasks_required"),
+                );
                 setIsSubmitting(false);
                 return;
             }
@@ -363,7 +396,10 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
                     ? { days_of_week: daysOfWeek }
                     : {}),
                 recurringEndDate: isRecurring ? recurringEndDate : undefined,
-                task_templates: selectedTemplateIds,
+                task_templates: unionTemplateIds(templatesByStaff, selectedStaffIds),
+                staff_templates: Object.fromEntries(
+                    selectedStaffIds.map((id) => [id, templatesByStaff[id] ?? []]),
+                ),
                 tasks: effectiveTasks // manual tasks (includes pending input if user didn't click +)
             };
             await Promise.resolve(onSave(shiftWithTemplates));
@@ -402,25 +438,44 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
         [shiftData.tasks, initialShift?.tasks],
     );
 
-    const linkedTemplateDetails = useMemo(() => {
-        const fromApi =
-            initialShift?.task_templates_details?.length
-                ? initialShift.task_templates_details
-                : shiftData.task_templates_details;
-        if (fromApi?.length) return fromApi;
-        if (!selectedTemplateIds.length || !templates?.length) return [];
-        return selectedTemplateIds
-            .map((id) => templates.find((tpl) => templateIdSelected([String(tpl.id)], id)))
-            .filter((tpl): tpl is TaskTemplate => Boolean(tpl))
-            .map((tpl) => ({ id: String(tpl.id), name: tpl.name, title: tpl.name }));
-    }, [
-        initialShift?.task_templates_details,
-        shiftData.task_templates_details,
-        selectedTemplateIds,
-        templates,
-    ]);
+    const templateById = useMemo(() => {
+        const map = new Map<string, { id: string; name?: string; title?: string; description?: string }>();
+        for (const row of [
+            ...(initialShift?.task_templates_details ?? []),
+            ...(shiftData.task_templates_details ?? []),
+        ]) {
+            if (row?.id) map.set(String(row.id), row);
+        }
+        for (const tpl of templates || []) {
+            map.set(String(tpl.id), {
+                id: String(tpl.id),
+                name: tpl.name,
+                title: tpl.name,
+                description: tpl.description,
+            });
+        }
+        return map;
+    }, [initialShift?.task_templates_details, shiftData.task_templates_details, templates]);
 
-    const viewTemplateDetails = linkedTemplateDetails;
+    const templateName = (templateId: string) => {
+        const direct = templateById.get(templateId);
+        if (direct) return direct.name || direct.title || templateId;
+        for (const [id, row] of templateById.entries()) {
+            if (templateIdSelected([id], templateId)) return row.name || row.title || templateId;
+        }
+        return templateId;
+    };
+
+    const visibleTemplates = useMemo(() => {
+        const pool = templates || [];
+        const q = templateSearch.trim().toLowerCase();
+        if (!q) return pool;
+        return pool.filter(
+            (tpl) =>
+                tpl.name.toLowerCase().includes(q) ||
+                (tpl.description || "").toLowerCase().includes(q),
+        );
+    }, [templates, templateSearch]);
 
     const viewLocationName =
         shiftData.location_data?.name ||
@@ -528,20 +583,41 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
                             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                 {t("shift_modal.templates_label")}
                             </p>
-                            {viewTemplateDetails.length === 0 ? (
+                            {viewStaffRows.length === 0 ? (
                                 <p className="rounded-xl border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-500 dark:border-slate-600 dark:text-gray-400">
                                     {t("schedule.no_templates_linked", "No templates linked to this shift.")}
                                 </p>
                             ) : (
-                                <ul className="space-y-2">
-                                    {viewTemplateDetails.map((tpl) => (
-                                        <li
-                                            key={tpl.id}
-                                            className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2 text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
-                                        >
-                                            {tpl.name || tpl.title}
-                                        </li>
-                                    ))}
+                                <ul className="space-y-3">
+                                    {viewStaffRows.map((row) => {
+                                        const ids = templatesByStaff[row.id] ?? [];
+                                        return (
+                                            <li
+                                                key={row.id}
+                                                className="rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/50"
+                                            >
+                                                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                                    {row.name}
+                                                </p>
+                                                {ids.length === 0 ? (
+                                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                                        {t("schedule.no_templates_linked", "No templates linked to this shift.")}
+                                                    </p>
+                                                ) : (
+                                                    <ul className="mt-2 space-y-1">
+                                                        {ids.map((id) => (
+                                                            <li
+                                                                key={id}
+                                                                className="rounded-lg border border-emerald-100 bg-emerald-50/60 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
+                                                            >
+                                                                {templateName(id)}
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             )}
                         </section>
@@ -881,11 +957,16 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
                         )}
                     </div>
 
-                    <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                            <Label className="text-sm font-semibold text-[#1F2937] dark:text-gray-100">{t("shift_modal.templates_label")}</Label>
-                            {!isViewMode ? (
-                                <div className="relative w-48">
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <Label className="text-sm font-semibold text-[#1F2937] dark:text-gray-100">{t("shift_modal.templates_label")}</Label>
+                                <p className="text-[10px] text-gray-400 dark:text-gray-500 pt-0.5">
+                                    {t("shift_modal.templates_per_staff_hint")}
+                                </p>
+                            </div>
+                            {selectedStaffIds.length > 0 ? (
+                                <div className="relative w-48 shrink-0">
                                     <Input
                                         placeholder={t("common.search_templates")}
                                         value={templateSearch}
@@ -896,100 +977,91 @@ const ShiftModal: React.FC<ShiftModalProps> = ({
                                 </div>
                             ) : null}
                         </div>
-                        {!isViewMode && linkedTemplateDetails.length > 0 ? (
-                            <div className="mb-2 flex flex-wrap gap-2">
-                                {linkedTemplateDetails.map((tpl) => (
-                                    <span
-                                        key={tpl.id}
-                                        className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-                                    >
-                                        {tpl.name || tpl.title}
-                                    </span>
-                                ))}
-                            </div>
-                        ) : null}
-                        <div
-                            className={cn(
-                                "space-y-1 rounded-xl border border-gray-100 bg-[#F9FAFB] p-2 dark:border-slate-700 dark:bg-slate-800/50",
-                                TEMPLATE_LIST_SCROLL,
-                            )}
-                            onWheel={handleNestedListWheel}
-                        >
-                            {templatesLoading ? (
-                                <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">{t("shift_modal.loading_templates")}</p>
-                            ) : (() => {
-                                const pool = templates || [];
-                                const filtered = isViewMode
-                                    ? pool.filter((tpl) => templateIdSelected(selectedTemplateIds, String(tpl.id)))
-                                    : pool.filter(
-                                          (tpl) =>
-                                              !templateSearch ||
-                                              tpl.name.toLowerCase().includes(templateSearch.toLowerCase()) ||
-                                              (tpl.description || "").toLowerCase().includes(templateSearch.toLowerCase()),
-                                      );
-                                if (filtered.length === 0) {
-                                    return (
-                                        <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
-                                            {isViewMode
-                                                ? t("schedule.no_templates_linked", "No templates linked to this shift.")
-                                                : t("shift_modal.no_templates_found")}
-                                        </p>
+                        {selectedStaffIds.length === 0 ? (
+                            <p className="rounded-xl border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-500 dark:border-slate-600 dark:text-gray-400">
+                                {t("shift_modal.select_staff_for_templates")}
+                            </p>
+                        ) : templatesLoading ? (
+                            <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">{t("shift_modal.loading_templates")}</p>
+                        ) : (
+                            <div className="space-y-3">
+                                {selectedStaffIds.map((staffId) => {
+                                    const staff = resolveStaffForShiftId(
+                                        staffId,
+                                        staffMembers,
+                                        initialShift?.staff_members_details,
                                     );
-                                }
-                                return filtered.map((template) => {
-                                    const isSelected = templateIdSelected(selectedTemplateIds, String(template.id));
+                                    const name = staffDisplayName(staff);
+                                    const selectedIds = templatesByStaff[staffId] ?? [];
                                     return (
                                         <div
-                                            key={template.id}
-                                            className={cn(
-                                                "flex items-start gap-3 p-2 rounded-lg cursor-pointer transition-all border",
-                                                isSelected
-                                                    ? "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-700 shadow-sm"
-                                                    : "bg-surface-raised border-transparent hover:bg-gray-50 dark:hover:bg-slate-700 hover:border-gray-200 dark:hover:border-slate-600"
-                                            )}
-                                            onClick={() => {
-                                                const current = selectedTemplateIds;
-                                                const id = String(template.id);
-                                                const newIds = templateIdSelected(current, id)
-                                                    ? current.filter((x) => !templateIdSelected([x], id))
-                                                    : [...current, id];
-                                                setSelectedTemplateIds(newIds);
-                                            }}
+                                            key={staffId}
+                                            className="rounded-xl border border-gray-100 bg-[#F9FAFB] p-2 dark:border-slate-700 dark:bg-slate-800/50"
                                         >
-                                            <div className={cn(
-                                                "mt-0.5 w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0",
-                                                isSelected
-                                                    ? "bg-[#106B4E] border-[#106B4E]"
-                                                    : "border-gray-300 dark:border-slate-600 bg-surface-raised"
-                                            )}>
-                                                {isSelected && (
-                                                    <Check className="w-2.5 h-2.5 text-white" />
-                                                )}
+                                            <div className="mb-1 flex items-center justify-between gap-2 px-1">
+                                                <p className="text-sm font-semibold text-[#1F2937] dark:text-gray-100">
+                                                    {t("shift_modal.templates_for_staff", { name })}
+                                                </p>
+                                                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500">
+                                                    {t("shift_modal.templates_selected", { count: selectedIds.length })}
+                                                </span>
                                             </div>
-                                            <div className="space-y-0.5 min-w-0">
-                                                <p className={cn(
-                                                    "text-sm font-bold leading-none",
-                                                    isSelected ? "text-emerald-900 dark:text-emerald-300" : "text-[#1F2937] dark:text-gray-100"
-                                                )}>
-                                                    {template.name}
-                                                </p>
-                                                <p className={cn(
-                                                    "text-[11px] line-clamp-1",
-                                                    isSelected ? "text-emerald-700/80 dark:text-emerald-400/80" : "text-gray-500 dark:text-gray-400"
-                                                )}>
-                                                    {template.description || t("shift_modal.template_default_desc")}
-                                                </p>
+                                            <div
+                                                className={cn("space-y-1", TEMPLATE_LIST_SCROLL)}
+                                                onWheel={handleNestedListWheel}
+                                            >
+                                                {visibleTemplates.length === 0 ? (
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-3">
+                                                        {t("shift_modal.no_templates_found")}
+                                                    </p>
+                                                ) : (
+                                                    visibleTemplates.map((template) => {
+                                                        const isSelected = templateIdSelected(selectedIds, String(template.id));
+                                                        return (
+                                                            <div
+                                                                key={template.id}
+                                                                className={cn(
+                                                                    "flex items-start gap-3 p-2 rounded-lg cursor-pointer transition-all border",
+                                                                    isSelected
+                                                                        ? "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-700 shadow-sm"
+                                                                        : "bg-surface-raised border-transparent hover:bg-gray-50 dark:hover:bg-slate-700 hover:border-gray-200 dark:hover:border-slate-600"
+                                                                )}
+                                                                onClick={() => toggleTemplateForStaff(staffId, String(template.id))}
+                                                            >
+                                                                <div className={cn(
+                                                                    "mt-0.5 w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0",
+                                                                    isSelected
+                                                                        ? "bg-[#106B4E] border-[#106B4E]"
+                                                                        : "border-gray-300 dark:border-slate-600 bg-surface-raised"
+                                                                )}>
+                                                                    {isSelected && (
+                                                                        <Check className="w-2.5 h-2.5 text-white" />
+                                                                    )}
+                                                                </div>
+                                                                <div className="space-y-0.5 min-w-0">
+                                                                    <p className={cn(
+                                                                        "text-sm font-bold leading-none",
+                                                                        isSelected ? "text-emerald-900 dark:text-emerald-300" : "text-[#1F2937] dark:text-gray-100"
+                                                                    )}>
+                                                                        {template.name}
+                                                                    </p>
+                                                                    <p className={cn(
+                                                                        "text-[11px] line-clamp-1",
+                                                                        isSelected ? "text-emerald-700/80 dark:text-emerald-400/80" : "text-gray-500 dark:text-gray-400"
+                                                                    )}>
+                                                                        {template.description || t("shift_modal.template_default_desc")}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })
+                                                )}
                                             </div>
                                         </div>
                                     );
-                                });
-                            })()}
-                        </div>
-                        {!isViewMode ? (
-                            <p className="text-[10px] text-gray-400 dark:text-gray-500 pt-1">
-                                {t("shift_modal.templates_hint")}
-                            </p>
-                        ) : null}
+                                })}
+                            </div>
+                        )}
                     </div>
 
                     {/* Manual Task Creation Section */}

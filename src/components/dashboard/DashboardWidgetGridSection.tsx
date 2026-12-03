@@ -76,6 +76,7 @@ import {
   isCustomWidgetSlotId,
 } from "@/pages/dashboard/DashboardWidgets";
 import { ManageDashboardCategoriesDialog } from "@/pages/dashboard/ManageDashboardCategoriesDialog";
+import { ProjectsListCard } from "@/components/dashboard/ProjectsListCard";
 
 export function DashboardWidgetGridSection() {
   const { t } = useLanguage();
@@ -462,20 +463,13 @@ export function DashboardWidgetGridSection() {
 
   return (
     <section aria-label={t("nav.widget")} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-        <div className="min-w-0">
-          <p className="text-caption-label">{t("nav.widget")}</p>
-          <p className="type-secondary">
-            {t(
-              "widgets.page.desc",
-              "Operational dashboards, project task lists, and everyday business views in one place.",
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canCustomizeDashboard ? (
-            <>
-              {customizeMode && (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-caption-label">{t("nav.widget")}</p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+        {canCustomizeDashboard ? (
+          <>
+            {customizeMode ? (
+              <>
                 <Button
                   type="button"
                   variant="outline"
@@ -486,8 +480,6 @@ export function DashboardWidgetGridSection() {
                   <Plus className="h-4 w-4" />
                   {t("dashboard.customize.add_widget")}
                 </Button>
-              )}
-              {customizeMode && (
                 <Button
                   type="button"
                   variant="outline"
@@ -498,8 +490,6 @@ export function DashboardWidgetGridSection() {
                   <Sliders className="h-4 w-4" />
                   {t("dashboard.customize.manage")}
                 </Button>
-              )}
-              {customizeMode && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -512,19 +502,23 @@ export function DashboardWidgetGridSection() {
                 >
                   {t("dashboard.customize.reset")}
                 </Button>
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant={customizeMode ? "default" : "outline"}
+              size="sm"
+              className={cn(
+                "gap-1.5 shrink-0",
+                !customizeMode && "mizan-customize-glow",
               )}
-              <Button
-                type="button"
-                variant={customizeMode ? "default" : "ghost"}
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setCustomizeMode((v) => !v)}
-              >
-                <LayoutGrid className="h-4 w-4" />
-                {customizeMode ? t("dashboard.customize.done") : t("dashboard.customize.edit")}
-              </Button>
-            </>
-          ) : null}
+              onClick={() => setCustomizeMode((v) => !v)}
+            >
+              <LayoutGrid className="h-4 w-4" />
+              {customizeMode ? t("dashboard.customize.done") : t("dashboard.customize.edit")}
+            </Button>
+          </>
+        ) : null}
         </div>
       </div>
 
@@ -704,6 +698,13 @@ export function DashboardWidgetGridSection() {
             </div>
           </DialogContent>
         </Dialog>
+
+        <ProjectsListCard
+          widgets={Object.values(customWidgetsById)}
+          t={t}
+          canEdit={canCustomizeDashboard}
+          canManageAccess={canCustomizeDashboard}
+        />
 
         {canCustomizeDashboard ? (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

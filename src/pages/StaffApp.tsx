@@ -93,6 +93,10 @@ import { StaffWorkPanel } from "@/components/responsibilities/StaffWorkPanel";
 import { StaffMemberAvatar } from "@/components/staff/StaffMemberAvatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { splitInviteRoleSelection, useBusinessVertical } from "@/hooks/use-business-vertical";
+import { StaffProfileRoleSelect } from "@/components/staff/StaffProfileRoleSelect";
+import { departmentForRole, PROFILE_DEPARTMENTS, profileRoleValue } from "@/lib/staffRoleDepartment";
+import { StaffTagChips, StaffTagSelector } from "@/components/staff/StaffTagChips";
+import { normalizeStaffTags, withDepartmentTag } from "@/lib/staff-tags";
 import { useBusinessLocations } from "@/hooks/use-business-locations";
 import {
   defaultRoleForVertical,
@@ -191,11 +195,16 @@ interface StaffMember {
     role: string;
     /** Human-readable role; use for CUSTOM titles */
     role_display?: string;
+    custom_role_label?: string;
     avatar_url?: string | null;
     is_active: boolean;
     phone?: string;
     primary_location?: string | null;
     primary_location_data?: { id: string; name: string; is_primary?: boolean } | null;
+    access_level?: string;
+    jobs?: { id: string; name: string; department?: string; is_primary?: boolean }[];
+    sites?: { id: string; name: string }[];
+    all_sites?: boolean;
     profile?: {
         join_date?: string;
         hourly_rate?: number;
@@ -212,11 +221,21 @@ interface StaffMember {
     };
 }
 
-function staffRoleLabel(m: Pick<StaffMember, "role" | "role_display">): string {
+function staffRoleLabel(m: Pick<StaffMember, "role" | "role_display" | "custom_role_label" | "jobs">): string {
+    const jobs = (m.jobs || []).map((job) => job.name).filter(Boolean);
+    if (jobs.length) return jobs.join(", ");
+    const custom = (m.custom_role_label || "").trim();
+    if (custom) return custom;
     const translated = translatedRoleName(m.role, t);
     if (translated) return translated;
     if (m.role_display) return m.role_display;
     return m.role?.toLowerCase().replace(/_/g, " ") ?? "";
+}
+
+function staffDepartmentLabel(m: Pick<StaffMember, "role" | "role_display" | "custom_role_label" | "profile">): string {
+    const stored = (m.profile?.department || "").trim();
+    if (stored) return stored;
+    return departmentForRole(profileRoleValue(m));
 }
 
 /** Translated label for a role code in the edit/promote selects. */
@@ -426,6 +445,7 @@ const TeamTab: React.FC = () => {
     const navigate = useNavigate();
     const { t } = useLanguage();
     const [searchQuery, setSearchQuery] = useState("");
+    const [tagFilter, setTagFilter] = useState("");
     const [showDeactivated, setShowDeactivated] = useState(false);
     const [staffPage, setStaffPage] = useState(1);
     const [staffPageSize, setStaffPageSize] = useState(8);
@@ -501,7 +521,7 @@ const TeamTab: React.FC = () => {
     }, [isViewModalOpen, isEditModalOpen, selectedMemberId]);
 
     const { data: staffData, isLoading, error, refetch: refetchStaff } = useQuery<PaginatedResponse<StaffMember>>({
-        queryKey: ["staff-members", staffPage, staffPageSize, searchQuery, branchFilter, showDeactivated],
+        queryKey: ["staff-members", staffPage, staffPageSize, searchQuery, branchFilter, showDeactivated, tagFilter],
         queryFn: async () => {
             const params = new URLSearchParams({
                 is_active: showDeactivated ? "false" : "true",
@@ -512,6 +532,7 @@ const TeamTab: React.FC = () => {
             if (branchFilter && branchFilter !== "all") {
                 params.set("primary_location", branchFilter);
             }
+            if (tagFilter.trim()) params.set("tag", tagFilter.trim());
             // authFetch refreshes an expired token instead of logging the manager out.
             const response = await authFetch(`${API_BASE}/users/?${params.toString()}`);
             if (!response.ok) throw new Error("Failed to fetch staff");
@@ -756,6 +777,11 @@ const TeamTab: React.FC = () => {
                                     <Badge variant="outline" className="mt-1 rounded-md border-none bg-emerald-50/80 px-2 py-0 text-[11px] font-semibold capitalize text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">
                                         {staffRoleLabel(selectedMember)}
                                     </Badge>
+                                    <StaffTagChips
+                                        tags={selectedMember.profile?.tags}
+                                        size="xs"
+                                        className="mt-2"
+                                    />
                                 </div>
                             </div>
                             <div className="flex shrink-0 items-center">
@@ -840,7 +866,7 @@ const TeamTab: React.FC = () => {
                                         <ProfileDetail
                                             icon={<Briefcase className="h-3.5 w-3.5" />}
                                             label={t("staff.department")}
-                                            value={selectedMember.profile?.department || t("common.unassigned")}
+                                            value={staffDepartmentLabel(selectedMember)}
                                         />
                                         <ProfileDetail
                                             icon={<Clock className="h-3.5 w-3.5" />}
@@ -969,6 +995,8 @@ const TeamTab: React.FC = () => {
 
     // Edit Profile Modal
     const EditProfileModal = () => {
+        const { data: staffSettings } = useBusinessVertical();
+        const customStaffRoles = staffSettings?.customStaffRoles ?? [];
         type EditFormData = {
             first_name: string;
             last_name: string;
@@ -992,6 +1020,28 @@ const TeamTab: React.FC = () => {
             department: "",
             join_date: format(new Date(), "yyyy-MM-dd"),
         }));
+        const [tags, setTags] = useState<string[]>([]);
+        const [jobNames, setJobNames] = useState<string[]>([]);
+        const [siteIds, setSiteIds] = useState<string[]>([]);
+        const jobsQuery = useQuery<{ jobs: { id: string; name: string }[] }>({
+            queryKey: ["settings-jobs"],
+            queryFn: async () => {
+                const response = await authFetch(`${API_BASE}/settings/jobs/`);
+                if (!response.ok) return { jobs: [] };
+                return response.json();
+            },
+            enabled: isEditModalOpen,
+        });
+        const sitesQuery = useQuery<{ id: string; name: string }[]>({
+            queryKey: ["locations"],
+            queryFn: async () => {
+                const response = await authFetch(`${API_BASE}/locations/`);
+                if (!response.ok) return [];
+                const body = await response.json();
+                return Array.isArray(body) ? body : (body.results || body.locations || []);
+            },
+            enabled: isEditModalOpen,
+        });
 
         const [promotions, setPromotions] = useState<{ role: string; date: string; note?: string }[]>([]);
         const [showPasswordReset, setShowPasswordReset] = useState(false);
@@ -1013,17 +1063,22 @@ const TeamTab: React.FC = () => {
                 }
                 return value;
             };
+            const roleValue = profileRoleValue(selectedMember);
+            const department = selectedMember.profile?.department || departmentForRole(roleValue);
             setFormData({
                 first_name: selectedMember.first_name,
                 last_name: selectedMember.last_name,
                 email: normalizeEmail(selectedMember.email),
                 phone: selectedMember.phone || "",
-                role: selectedMember.role,
+                role: roleValue,
                 hourly_rate: selectedMember.profile?.hourly_rate || 0,
                 salary_type: selectedMember.profile?.salary_type || "HOURLY",
-                department: selectedMember.profile?.department || "",
+                department,
                 join_date: selectedMember.profile?.join_date || format(new Date(), "yyyy-MM-dd"),
             });
+            setTags(withDepartmentTag(normalizeStaffTags(selectedMember.profile?.tags), department));
+            setJobNames((selectedMember.jobs || []).map((job) => job.name));
+            setSiteIds((selectedMember.sites || []).map((site) => site.id));
             setPromotions(selectedMember.profile?.promotion_history || []);
             setShowPasswordReset(false);
             setNewPassword("");
@@ -1042,47 +1097,67 @@ const TeamTab: React.FC = () => {
                 // Separate CustomUser fields from profile fields for a cleaner payload
                 const { hourly_rate, salary_type, join_date, department, ...userFields } = formData;
 
+                const savedDepartment = department || departmentForRole(userFields.role);
+                const savedTags = withDepartmentTag(tags, savedDepartment);
                 const updatedProfileData = {
                     ...userFields,
+                    access_level: (["SUPER_ADMIN", "OWNER", "ADMIN", "MANAGER", "SUPERVISOR", "STAFF"] as string[]).includes(userFields.role)
+                        ? userFields.role
+                        : "STAFF",
+                    jobs: jobNames,
+                    sites: siteIds,
                     profile: {
                         join_date: join_date || null, // Convert empty string to null for backend DateField
                         hourly_rate: typeof hourly_rate === 'string' ? parseFloat(hourly_rate) : hourly_rate,
                         salary_type,
                         promotion_history: promotions,
-                        department: department || null,
+                        department: savedDepartment,
+                        tags: savedTags,
                         emergency_contact_name: "",
                         emergency_contact_phone: ""
                     }
                 };
 
-                await api.updateStaffProfile(token, selectedMember.id, updatedProfileData);
-
-                const updatedMember = {
+                const saved = (await api.updateStaffProfile(token, selectedMember.id, updatedProfileData)) as unknown as StaffMember;
+                const nextDepartment =
+                    saved.profile?.department ||
+                    updatedProfileData.profile.department ||
+                    departmentForRole(saved.custom_role_label || saved.role || userFields.role);
+                const updatedMember: StaffMember = {
                     ...selectedMember,
                     ...userFields,
+                    ...saved,
+                    role: saved.role || userFields.role,
+                    custom_role_label: saved.custom_role_label,
+                    role_display: saved.role_display || selectedMember.role_display,
                     profile: {
                         ...selectedMember.profile,
-                        ...updatedProfileData.profile
-                    }
+                        ...updatedProfileData.profile,
+                        ...(saved.profile || {}),
+                        department: nextDepartment,
+                        tags: normalizeStaffTags(saved.profile?.tags ?? savedTags),
+                    },
                 };
 
-                // Update query cache to ensure list view is fresh immediately
-                queryClient.setQueryData(["staff-members", staffPage], (old: PaginatedResponse<StaffMember> | undefined) => {
-                    if (!old) return old;
-                    return {
-                        ...old,
-                        results: old.results.map(member =>
-                            member.id === selectedMember.id ? updatedMember : member
-                        )
-                    };
-                });
+                queryClient.setQueriesData<PaginatedResponse<StaffMember>>(
+                    { queryKey: ["staff-members"] },
+                    (old) =>
+                        old?.results
+                            ? {
+                                  ...old,
+                                  results: old.results.map((member) =>
+                                      member.id === selectedMember.id ? updatedMember : member,
+                                  ),
+                              }
+                            : old,
+                );
 
-                // Manually update selectedMember to reflect changes immediately in the UI
                 setSelectedMember(updatedMember);
-
                 toast.success(t("toasts.profile_updated"));
                 setIsEditModalOpen(false);
-                refetchStaff();
+                setIsViewModalOpen(true);
+                void queryClient.invalidateQueries({ queryKey: ["settings", "business_vertical"] });
+                void queryClient.invalidateQueries({ queryKey: ["staff-members"] });
             } catch (err: unknown) {
                 toast.error(getErrorMessage(err, t("staff.errors.update_profile")));
             }
@@ -1117,7 +1192,7 @@ const TeamTab: React.FC = () => {
                 date: format(new Date(), "yyyy-MM-dd"),
                 note: promoNote
             };
-            const newDept = roleToDepartment[promoRole] || formData.department;
+            const newDept = departmentForRole(promoRole);
             setPromotions([newPromotion, ...promotions]);
             setFormData({ ...formData, role: promoRole, department: newDept });
             setIsPromoting(false);
@@ -1222,39 +1297,34 @@ const TeamTab: React.FC = () => {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-2">
                                         <label className={STAFF_MODAL_FIELD_LABEL}>{t("staff.current_role")}</label>
-                                        <select
+                                        <StaffProfileRoleSelect
                                             value={formData.role}
-                                            onChange={(e) => {
-                                                const newRole = e.target.value;
-                                                // Automatically set department if mapping exists
-                                                const newDept = roleToDepartment[newRole] || formData.department;
-                                                setFormData({ ...formData, role: newRole, department: newDept });
+                                            customRoles={customStaffRoles}
+                                            onChange={(newRole) => {
+                                                const nextDept = departmentForRole(newRole);
+                                                setFormData({
+                                                    ...formData,
+                                                    role: newRole,
+                                                    department: nextDept,
+                                                });
+                                                setTags(withDepartmentTag(tags, nextDept));
                                             }}
-                                            className={STAFF_MODAL_SELECT}
-                                        >
-                                            <option value="SUPER_ADMIN">{roleOptionLabel("SUPER_ADMIN")}</option>
-                                            <option value="ADMIN">{roleOptionLabel("ADMIN")}</option>
-                                            <option value="OWNER">{roleOptionLabel("OWNER")}</option>
-                                            <option value="MANAGER">{roleOptionLabel("MANAGER")}</option>
-                                            <option value="CHEF">{roleOptionLabel("CHEF")}</option>
-                                            <option value="WAITER">{roleOptionLabel("WAITER")}</option>
-                                            <option value="KITCHEN_HELP">{roleOptionLabel("KITCHEN_HELP")}</option>
-                                            <option value="DISHWASHER">{roleOptionLabel("DISHWASHER")}</option>
-                                            <option value="BARTENDER">{roleOptionLabel("BARTENDER")}</option>
-                                            <option value="RECEPTIONIST">{roleOptionLabel("RECEPTIONIST")}</option>
-                                            <option value="CASHIER">{roleOptionLabel("CASHIER")}</option>
-                                            <option value="CLEANER">{roleOptionLabel("CLEANER")}</option>
-                                            <option value="SECURITY">{roleOptionLabel("SECURITY")}</option>
-                                        </select>
+                                        />
                                     </div>
                                     <div className="space-y-2">
                                         <label className={STAFF_MODAL_FIELD_LABEL}>{t("staff.department")}</label>
                                         <select
-                                            value={formData.department}
-                                            onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                                            value={formData.department || departmentForRole(formData.role)}
+                                            onChange={(e) => {
+                                                const nextDept = e.target.value;
+                                                setFormData({ ...formData, department: nextDept });
+                                                setTags(withDepartmentTag(tags, nextDept));
+                                            }}
                                             className={STAFF_MODAL_SELECT}
                                         >
-                                            <option value="">{t("common.unassigned")}</option>
+                                            {(PROFILE_DEPARTMENTS as readonly string[]).includes(formData.department) || !formData.department
+                                                ? null
+                                                : <option value={formData.department}>{formData.department}</option>}
                                             <option value="Management">{t("staff.departments.management")}</option>
                                             <option value="Kitchen">{t("staff.departments.kitchen")}</option>
                                             <option value="Front of House">{t("staff.departments.front_of_house")}</option>
@@ -1262,6 +1332,33 @@ const TeamTab: React.FC = () => {
                                             <option value="Service">{t("staff.departments.service")}</option>
                                             <option value="Bar">{t("staff.departments.bar")}</option>
                                         </select>
+                                    </div>
+                                    <div className="col-span-2 space-y-2">
+                                        <label className={STAFF_MODAL_FIELD_LABEL}>{t("staff.jobs", { defaultValue: "Jobs" })}</label>
+                                        <select
+                                            multiple
+                                            value={jobNames}
+                                            onChange={(e) => setJobNames(Array.from(e.target.selectedOptions, (option) => option.value))}
+                                            className={cn(STAFF_MODAL_SELECT, "h-24")}
+                                        >
+                                            {(jobsQuery.data?.jobs || []).map((job) => (
+                                                <option key={job.id} value={job.name}>{job.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="col-span-2 space-y-2">
+                                        <label className={STAFF_MODAL_FIELD_LABEL}>{t("staff.sites", { defaultValue: "Sites" })}</label>
+                                        <select
+                                            multiple
+                                            value={siteIds}
+                                            onChange={(e) => setSiteIds(Array.from(e.target.selectedOptions, (option) => option.value))}
+                                            className={cn(STAFF_MODAL_SELECT, "h-24")}
+                                        >
+                                            {(sitesQuery.data || []).map((site) => (
+                                                <option key={site.id} value={site.id}>{site.name}</option>
+                                            ))}
+                                        </select>
+                                        <p className="text-[11px] text-slate-500">{t("staff.sites_hint", { defaultValue: "Leave empty to work at every site." })}</p>
                                     </div>
                                     <div className="space-y-2">
                                         <label className={STAFF_MODAL_FIELD_LABEL}>{t("staff.salary_wage")}</label>
@@ -1283,6 +1380,10 @@ const TeamTab: React.FC = () => {
                                         </div>
                                     </div>
                                 </div>
+                            </div>
+
+                            <div className={cn("space-y-4 pt-4 border-t", STAFF_MODAL_DIVIDER)}>
+                                <StaffTagSelector value={tags} onChange={setTags} />
                             </div>
 
                             {/* Promotion History */}
@@ -1609,6 +1710,12 @@ const TeamTab: React.FC = () => {
                         className="pl-10 bg-muted/50 border-border"
                     />
                 </div>
+                <Input
+                    value={tagFilter}
+                    onChange={(e) => { setTagFilter(e.target.value); setStaffPage(1); }}
+                    placeholder={t("staff.filter.tag", { defaultValue: "Filter by tag" })}
+                    className="w-40 bg-muted/50 border-border"
+                />
                 <div className="flex items-center bg-muted p-1 rounded-lg" role="group" aria-label={t("staff.filter.status")}>
                     <button
                         type="button"
@@ -1956,6 +2063,12 @@ const TeamTab: React.FC = () => {
                                                             <p className="truncate text-xs font-medium capitalize text-primary">
                                                                 {staffRoleLabel(member)}
                                                             </p>
+                                                            <StaffTagChips
+                                                                tags={member.profile?.tags}
+                                                                size="xs"
+                                                                max={3}
+                                                                className="mt-1 justify-center"
+                                                            />
                                                         </div>
                                                     </button>
                                                     <p className="mt-3 flex w-full min-w-0 items-center justify-center gap-1.5 px-1 text-xs text-muted-foreground">
@@ -2088,21 +2201,6 @@ const TeamTab: React.FC = () => {
 };
 
 // Main Staff App Component
-const roleToDepartment: Record<string, string> = {
-    'SUPER_ADMIN': 'Management',
-    'ADMIN': 'Management',
-    'MANAGER': 'Management',
-    'CHEF': 'Kitchen',
-    'KITCHEN_HELP': 'Kitchen',
-    'DISHWASHER': 'Kitchen',
-    'WAITER': 'Front of House',
-    'BARTENDER': 'Front of House',
-    'RECEPTIONIST': 'Front of House',
-    'CASHIER': 'Operations',
-    'CLEANER': 'Operations',
-    'SECURITY': 'Operations',
-};
-
 const getDocumentUrl = (path: string) => {
     if (!path) return "";
     if (path.startsWith("http")) return path;

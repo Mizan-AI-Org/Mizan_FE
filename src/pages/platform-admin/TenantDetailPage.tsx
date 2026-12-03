@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import TenantModuleBilling from "@/components/platform-admin/TenantModuleBilling";
 import TenantAgencyStatus from "@/components/platform-admin/TenantAgencyStatus";
 import { platformApi } from "@/lib/platformApi";
-import { Loader2, LogIn } from "lucide-react";
+import { Loader2, LogIn, Trash2 } from "lucide-react";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import { startImpersonation } from "@/lib/impersonation";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
@@ -12,6 +12,7 @@ import {
   opsBtnGhost,
   opsBtnPrimary,
   opsCard,
+  opsInput,
   opsLink,
   opsMuted,
   opsPage,
@@ -33,6 +34,8 @@ export default function TenantDetailPage() {
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [staffPage, setStaffPage] = useState(1);
   const [auditPage, setAuditPage] = useState(1);
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const [purgeConfirmName, setPurgeConfirmName] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["platform-tenant", id],
@@ -67,6 +70,24 @@ export default function TenantDetailPage() {
       qc.invalidateQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
       qc.invalidateQueries({ queryKey: ["platform-users"] });
+    },
+    onError: (e: Error) => {
+      setOkMsg(null);
+      setError(e.message);
+    },
+  });
+
+  const purgeTenant = useMutation({
+    mutationFn: () => platformApi.deleteTenant(id, { confirm_name: purgeConfirmName.trim() }),
+    onSuccess: () => {
+      setError(null);
+      setPurgeOpen(false);
+      setPurgeConfirmName("");
+      qc.removeQueries({ queryKey: ["platform-tenant", id] });
+      qc.invalidateQueries({ queryKey: ["platform-tenants"] });
+      qc.invalidateQueries({ queryKey: ["platform-users"] });
+      qc.invalidateQueries({ queryKey: ["platform-overview"] });
+      window.location.replace("/admin/tenants");
     },
     onError: (e: Error) => {
       setOkMsg(null);
@@ -203,8 +224,66 @@ export default function TenantDetailPage() {
           >
             {data.deactivated ? "Reactivate" : "Deactivate accounts"}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setOkMsg(null);
+              setPurgeConfirmName("");
+              setPurgeOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-950/60"
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete permanently
+          </button>
         </div>
       </header>
+
+      {purgeOpen ? (
+        <section
+          className="rounded-xl border border-rose-200 bg-rose-50/80 p-5 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/30"
+          role="dialog"
+          aria-labelledby="purge-tenant-title"
+        >
+          <h3 id="purge-tenant-title" className="text-sm font-semibold text-rose-900 dark:text-rose-100">
+            Permanently delete this tenant?
+          </h3>
+          <p className="mt-2 text-sm text-rose-800/90 dark:text-rose-200/90">
+            This removes the tenant, all staff accounts, operational data, agent history, and billing rows tied to
+            this business. Emails and WhatsApp numbers can be used to sign up again. This cannot be undone.
+          </p>
+          <label className="mt-4 block text-sm text-slate-700 dark:text-slate-300">
+            Type <span className="font-semibold text-slate-900 dark:text-white">{data.name}</span> to confirm
+            <input
+              value={purgeConfirmName}
+              onChange={(e) => setPurgeConfirmName(e.target.value)}
+              className={`${opsInput} mt-2 w-full max-w-md`}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={purgeTenant.isPending || !purgeConfirmName.trim()}
+              onClick={() => purgeTenant.mutate()}
+              className="inline-flex items-center gap-2 rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+            >
+              {purgeTenant.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Delete everything
+            </button>
+            <button
+              type="button"
+              disabled={purgeTenant.isPending}
+              onClick={() => setPurgeOpen(false)}
+              className={opsBtnGhost}
+            >
+              Cancel
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {okMsg ? (
         <p className="text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50 rounded-lg px-3 py-2">

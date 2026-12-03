@@ -1,6 +1,9 @@
 import React from "react";
 import { Check } from "lucide-react";
 import {
+    DEPARTMENT_TAGS,
+    IDENTITY_TAG_SET,
+    IDENTITY_TAGS,
     STAFF_TAGS,
     STAFF_TAG_TONE,
     type StaffTag,
@@ -12,13 +15,8 @@ import { useLanguage } from "@/hooks/use-language";
 import { cn } from "@/lib/utils";
 
 /**
- * Read-only horizontal list of department tags. Renders nothing when
- * the list is empty (callers can opt into a placeholder via the
- * ``placeholder`` prop) so it's safe to drop into a row that may or
- * may not have tags without conditional rendering at the call site.
- *
- * Used on staff cards, the staff profile detail screen, the escalate
- * picker, and anywhere we surface a teammate.
+ * Read-only horizontal list of staff tags (gender + departments).
+ * Renders nothing when the list is empty unless ``placeholder`` is set.
  */
 export function StaffTagChips({
     tags,
@@ -40,10 +38,6 @@ export function StaffTagChips({
         return placeholder ? <>{placeholder}</> : null;
     }
 
-    // ``max`` lets compact rows (e.g. the escalate picker) cap the
-    // visible chips and surface "+N" so the row never grows beyond a
-    // single line. Hidden tags still show in the title attribute so
-    // they're recoverable on hover.
     const visible = max != null ? normalised.slice(0, max) : normalised;
     const hidden = max != null ? normalised.slice(max) : [];
 
@@ -80,17 +74,47 @@ export function StaffTagChips({
     );
 }
 
+function TagChipButton({
+    tag,
+    active,
+    disabled,
+    onToggle,
+}: {
+    tag: StaffTag;
+    active: boolean;
+    disabled: boolean;
+    onToggle: (tag: StaffTag) => void;
+}) {
+    const { t } = useLanguage();
+    return (
+        <button
+            key={tag}
+            type="button"
+            onClick={() => onToggle(tag)}
+            disabled={disabled}
+            aria-pressed={active}
+            className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors focus:outline-none focus:ring-2 focus:ring-ring",
+                active
+                    ? cn(
+                          STAFF_TAG_TONE[tag],
+                          "border-transparent ring-1 ring-current/30",
+                      )
+                    : "border-border bg-background text-foreground hover:bg-muted/60",
+                disabled && "opacity-50 cursor-not-allowed",
+            )}
+        >
+            {active ? (
+                <Check className="h-3 w-3" aria-hidden />
+            ) : null}
+            {t(staffTagI18nKey(tag))}
+        </button>
+    );
+}
+
 /**
- * Editable tag picker - a row of toggleable chips, one per canonical
- * tag, with a check mark on selected ones. Multi-select; tag order is
- * preserved across toggles so clicking the same tag twice doesn't
- * reorder the user's mental model of "primary department first".
- *
- * Why chips and not a dropdown / multi-select listbox?
- * - 10 options total - chips are visible-by-default and faster to
- *   tap on touch devices.
- * - We want the manager to *see* the available departments so adding
- *   the right ones doesn't require remembering keywords.
+ * Editable tag picker. Identity (gender) is single-select; departments are
+ * multi-select. Canonical order is preserved so toggling does not reshuffle chips.
  */
 export function StaffTagSelector({
     value,
@@ -105,7 +129,6 @@ export function StaffTagSelector({
     disabled?: boolean;
     className?: string;
     showHelp?: boolean;
-    /** When true, only the chip row is rendered (e.g. dashboard composer). */
     compact?: boolean;
 }) {
     const { t } = useLanguage();
@@ -117,59 +140,72 @@ export function StaffTagSelector({
         if (next.has(tag)) {
             next.delete(tag);
         } else {
+            if (IDENTITY_TAG_SET.has(tag)) {
+                for (const identity of IDENTITY_TAGS) next.delete(identity);
+            }
             next.add(tag);
         }
-        // Preserve canonical order so the rendered output is stable
-        // across re-renders regardless of click sequence.
-        onChange(STAFF_TAGS.filter((t) => next.has(t)));
+        onChange(STAFF_TAGS.filter((item) => next.has(item)));
     };
 
     return (
-        <div className={cn(compact ? className : cn("space-y-2", className))}>
-            {!compact ? (
-                <div>
-                    <p className="text-sm font-medium">{t("staff.tags.section_title")}</p>
-                    {showHelp ? (
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            {t("staff.tags.section_help")}
-                        </p>
-                    ) : null}
-                </div>
-            ) : null}
-            <div className="flex flex-wrap gap-1.5">
-                {STAFF_TAGS.map((tag) => {
-                    const active = selected.has(tag);
-                    return (
-                        <button
+        <div className={cn(compact ? className : cn("space-y-3", className))}>
+            <div className={compact ? "space-y-1.5" : "space-y-2"}>
+                {!compact ? (
+                    <div>
+                        <p className="text-sm font-medium">{t("staff.tags.identity_title")}</p>
+                        {showHelp ? (
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                {t("staff.tags.identity_help")}
+                            </p>
+                        ) : null}
+                    </div>
+                ) : (
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        {t("staff.tags.identity_title")}
+                    </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                    {IDENTITY_TAGS.map((tag) => (
+                        <TagChipButton
                             key={tag}
-                            type="button"
-                            onClick={() => toggle(tag)}
+                            tag={tag}
+                            active={selected.has(tag)}
                             disabled={disabled}
-                            aria-pressed={active}
-                            className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors focus:outline-none focus:ring-2 focus:ring-ring",
-                                active
-                                    ? cn(
-                                          STAFF_TAG_TONE[tag],
-                                          "border-transparent ring-1 ring-current/30",
-                                      )
-                                    : "border-border bg-background text-foreground hover:bg-muted/60",
-                                disabled && "opacity-50 cursor-not-allowed",
-                            )}
-                        >
-                            {active ? (
-                                <Check className="h-3 w-3" aria-hidden />
-                            ) : null}
-                            {t(staffTagI18nKey(tag))}
-                        </button>
-                    );
-                })}
+                            onToggle={toggle}
+                        />
+                    ))}
+                </div>
+            </div>
+            <div className={compact ? "space-y-1.5" : "space-y-2"}>
+                {!compact ? (
+                    <div>
+                        <p className="text-sm font-medium">{t("staff.tags.section_title")}</p>
+                        {showHelp ? (
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                {t("staff.tags.section_help")}
+                            </p>
+                        ) : null}
+                    </div>
+                ) : (
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        {t("staff.tags.section_title")}
+                    </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                    {DEPARTMENT_TAGS.map((tag) => (
+                        <TagChipButton
+                            key={tag}
+                            tag={tag}
+                            active={selected.has(tag)}
+                            disabled={disabled}
+                            onToggle={toggle}
+                        />
+                    ))}
+                </div>
             </div>
         </div>
     );
 }
 
-// Re-export so call sites that already import from this file don't
-// need to learn a second module path. Useful when an upstream
-// component just wants `isCanonicalStaffTag` for a quick guard.
 export { isCanonicalStaffTag, normalizeStaffTags };

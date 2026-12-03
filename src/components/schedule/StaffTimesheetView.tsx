@@ -10,6 +10,7 @@ import { dateFnsLocale, formatClockTime } from "@/lib/localeTag";
 import type { Language } from "@/contexts/LanguageContext.types";
 import { cn, getStaffColor } from "@/lib/utils";
 import { useLanguage } from "@/hooks/use-language";
+import { displayPersonName, roleLabel } from "@/lib/displayText";
 import type { Shift } from "@/types/schedule";
 
 interface StaffMember {
@@ -31,11 +32,8 @@ interface StaffTimesheetViewProps {
   isLoading?: boolean;
 }
 
-function prettyRole(role: string): string {
-  return (role || "Staff")
-    .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+function prettyRole(role: string, t: (key: string) => string): string {
+  return roleLabel(role, t);
 }
 
 function timeRange(start: string, end: string, language: Language): string {
@@ -307,7 +305,7 @@ export const StaffTimesheetView: React.FC<StaffTimesheetViewProps> = ({
                     colSpan={8}
                     className="sticky left-0 bg-muted/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
                   >
-                    {prettyRole(role)}
+                    {prettyRole(role, t)}
                     <span className="ms-2 font-medium normal-case tracking-normal text-muted-foreground/80">
                       {staff.length}
                     </span>
@@ -315,7 +313,7 @@ export const StaffTimesheetView: React.FC<StaffTimesheetViewProps> = ({
                 </tr>
                 {staff.map((member) => {
                   const name =
-                    `${member.first_name || ""} ${member.last_name || ""}`.trim() || "-";
+                    displayPersonName(`${member.first_name || ""} ${member.last_name || ""}`) || "-";
                   const initials =
                     name !== "-"
                       ? name
@@ -340,7 +338,7 @@ export const StaffTimesheetView: React.FC<StaffTimesheetViewProps> = ({
                           </Avatar>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-                            <p className="truncate text-[11px] text-muted-foreground">{prettyRole(member.role || role)}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">{prettyRole(member.role || role, t)}</p>
                           </div>
                         </div>
                       </td>

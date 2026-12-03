@@ -219,7 +219,7 @@ export function CommandCentreView({ className }: { className?: string }) {
       {data.day_sheet ? <DaySheet sheet={data.day_sheet} /> : null}
 
       <section
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5 sm:gap-2.5"
         aria-label={t("command.ops_overview")}
       >
         <Kpi
@@ -234,11 +234,7 @@ export function CommandCentreView({ className }: { className?: string }) {
           href="/dashboard/operations/live"
           label={t("command.kpi.tasks")}
           value={String(counts.tasksOpen)}
-          detail={
-            counts.tasksOverdue > 0
-              ? t("command.kpi.tasks_overdue", { count: counts.tasksOverdue })
-              : t("command.kpi.tasks_open", { open: counts.tasksOpen })
-          }
+          detail={t("command.kpi.tasks_open", { open: counts.tasksOpen })}
         />
         <Kpi
           tone="incidents"
@@ -259,6 +255,12 @@ export function CommandCentreView({ className }: { className?: string }) {
                 })
               : undefined
           }
+        />
+        <Kpi
+          tone="overdue"
+          href={COMMAND_ROUTES.overdue}
+          label={t("command.kpi.overdue", { defaultValue: "Overdue" })}
+          value={String(counts.tasksOverdue)}
         />
       </section>
 
@@ -626,6 +628,8 @@ const KPI_TONE_STYLES = {
     "border-amber-200/70 bg-gradient-to-br from-amber-50/95 via-white to-orange-100/45 hover:border-amber-300/80 dark:border-amber-900/45 dark:from-amber-950/40 dark:via-slate-900 dark:to-orange-950/30",
   pending:
     "border-violet-200/70 bg-gradient-to-br from-violet-50/95 via-white to-fuchsia-100/40 hover:border-violet-300/80 dark:border-violet-900/45 dark:from-violet-950/40 dark:via-slate-900 dark:to-fuchsia-950/30",
+  overdue:
+    "border-rose-200/80 bg-gradient-to-br from-rose-50/95 via-white to-red-100/50 hover:border-rose-300/90 dark:border-rose-900/50 dark:from-rose-950/45 dark:via-slate-900 dark:to-red-950/35",
 } as const;
 
 function Kpi({

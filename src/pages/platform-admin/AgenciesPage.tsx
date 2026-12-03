@@ -21,8 +21,8 @@ import {
   opsTitle,
 } from "@/components/platform-admin/opsStyles";
 
-/** Facility agencies: normal tenants with agency status, servicing the restaurants of an avenue (breakdowns,
- * cleaning, security, shared areas). Promote a tenant here (or on its tenant page); connect restaurants on its page. */
+/** Facility agencies: tenants with agency status. Promote a tenant here (or on its tenant page); connect
+ * restaurants on its page. Miya routes incidents to the agency. */
 export default function AgenciesPage() {
   const [q, setQ] = useState("");
   const [submitted, setSubmitted] = useState("");
@@ -81,7 +81,6 @@ export default function AgenciesPage() {
               <tr>
                 <th className={opsTh}>Agency</th>
                 <th className={opsTh}>Owner</th>
-                <th className={opsTh}>Avenues</th>
                 <th className={opsTh}>Restaurants</th>
                 <th className={opsTh}>Open jobs</th>
                 <th className={opsTh}>Status</th>
@@ -97,7 +96,6 @@ export default function AgenciesPage() {
                     <div className={opsMuted}>{a.email}</div>
                   </td>
                   <td className={opsTd}>{a.ownerName || "-"}</td>
-                  <td className={opsTd}>{a.avenues.map((v) => v.name).join(", ") || "-"}</td>
                   <td className={`${opsTd} tabular-nums`}>{a.linkedCount}</td>
                   <td className={`${opsTd} tabular-nums`}>{a.openJobs}</td>
                   <td className={opsTd}>
@@ -111,7 +109,7 @@ export default function AgenciesPage() {
               ))}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
                     No agencies yet
                   </td>
                 </tr>

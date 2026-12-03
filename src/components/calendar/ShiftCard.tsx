@@ -3,6 +3,10 @@ import { CalendarShift } from '@/utils/calendarUtils';
 import { formatShiftTime, getShiftDurationText, isOvernightShift } from '@/utils/calendarUtils';
 import { Clock, User, Calendar } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { departmentForRole } from '@/lib/staffRoleDepartment';
+import { displayPersonName } from '@/lib/displayText';
+import { uses24h } from '@/lib/localeTag';
+import type { Language } from '@/contexts/LanguageContext.types';
 import './ShiftCard.css';
 
 export interface ShiftCardProps {
@@ -16,29 +20,24 @@ export interface ShiftCardProps {
   compact?: boolean;
 }
 
-/** One distinct color per day of week (Sun=0 … Sat=6) - clearly different hues. */
-const DAY_COLORS: Record<number, string> = {
-  0: '#dc2626', // Sunday - red
-  1: '#ea580c', // Monday - orange
-  2: '#65a30d', // Tuesday - lime
-  3: '#059669', // Wednesday - emerald
-  4: '#0284c7', // Thursday - sky
-  5: '#4f46e5', // Friday - indigo
-  6: '#7c3aed', // Saturday - violet
+/** Same department keeps the same colour every day. */
+const DEPARTMENT_COLORS: Record<string, string> = {
+  Management: '#4f46e5',
+  Kitchen: '#ea580c',
+  'Front of House': '#0284c7',
+  Operations: '#059669',
+  Service: '#7c3aed',
+  Bar: '#db2777',
 };
 
-function getColorForDayOfWeek(shift: CalendarShift): string {
-  if (shift.source === 'process' && shift.color) {
-    return shift.color;
-  }
-  const dateStr = shift.date;
-  if (!dateStr) return DAY_COLORS[1];
-  const day = new Date(dateStr + 'T12:00:00').getDay();
-  return DAY_COLORS[day] ?? DAY_COLORS[1];
+function shiftColor(shift: CalendarShift): string {
+  if (shift.source === 'process' && shift.color) return shift.color;
+  const department = departmentForRole(shift.role || '');
+  return DEPARTMENT_COLORS[department] || '#64748b';
 }
 
 const getPositionStyles = (shift: CalendarShift): React.CSSProperties => {
-  const color = getColorForDayOfWeek(shift);
+  const color = shiftColor(shift);
 
   // Overlap handling: calendarUtils.calculateShiftPosition assigns each shift in
   // an overlap group a column - `position.left` is the starting % within the
@@ -81,8 +80,13 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   showDetails = false,
   compact = false
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const hour12 = !uses24h((i18n.language || 'en').slice(0, 2) as Language);
+  const assigneeNames = (shift.staff_members_details || [])
+    .map((person) => displayPersonName(person.first_name))
+    .filter(Boolean);
+  const assigneeLine = assigneeNames.join(', ');
 
   let startTime = t('shift_card.invalid');
   let endTime = t('shift_card.invalid');
@@ -90,8 +94,8 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   let isOvernight = false;
 
   try {
-    startTime = formatShiftTime(shift.displayStart, timezone);
-    endTime = formatShiftTime(shift.displayEnd, timezone);
+    startTime = formatShiftTime(shift.displayStart, timezone, hour12);
+    endTime = formatShiftTime(shift.displayEnd, timezone, hour12);
     duration = getShiftDurationText(shift.durationHours);
     isOvernight = isOvernightShift(shift, new Date(), timezone);
   } catch (error) {
@@ -131,10 +135,11 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
         onMouseLeave={onMouseLeave}
         role="button"
         tabIndex={0}
-        title={`${title} · ${startTime} - ${endTime}`}
+        title={[title, assigneeLine, `${startTime} - ${endTime}`].filter(Boolean).join(' · ')}
         aria-label={t('shift_card.aria', { start: startTime, end: endTime })}
       >
         <div className="shift-card-title">{title}</div>
+        {assigneeLine ? <div className="truncate text-[10px] opacity-80">{assigneeLine}</div> : null}
       </div>
     );
   }
@@ -149,10 +154,11 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
         onMouseLeave={onMouseLeave}
         role="button"
         tabIndex={0}
-        title={`${title} · ${startTime} - ${endTime}`}
+        title={[title, assigneeLine, `${startTime} - ${endTime}`].filter(Boolean).join(' · ')}
         aria-label={t('shift_card.aria', { start: startTime, end: endTime })}
       >
         <div className="shift-card-title">{title}</div>
+        {assigneeLine ? <div className="truncate text-[10px] opacity-80">{assigneeLine}</div> : null}
         <div className="shift-card-time">
           {startTime} - {endTime}
         </div>

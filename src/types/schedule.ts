@@ -48,6 +48,8 @@ export interface Shift {
   tasks?: Task[];
   task_templates?: string[];
   task_templates_details?: { id: string; name?: string; title?: string; }[];
+  /** Process checklist ids per staff member when a slot has several people. */
+  staff_templates?: Record<string, string[]>;
   /** All DB row ids when this card is a merged multi-staff slot (save/delete use primary `id`). */
   group_shift_ids?: string[];
   /** Shift's declared role (e.g. WAITER / CHEF), independent of any member's role. */
@@ -67,6 +69,7 @@ export interface StaffMember {
   last_name?: string;
   email?: string;
   role?: string;
+  tags?: string[];
 }
 
 export interface ProcessOccurrence {
@@ -117,6 +120,7 @@ export interface BackendShift {
   staff_email?: string;
   task_templates?: string[];
   task_templates_details?: { id: string; name?: string; title?: string; }[];
+  staff_templates?: Record<string, string[]>;
   tasks?: { id?: string; title: string; priority?: TaskPriority; description?: string; }[];
   is_recurring?: boolean;
   recurrence_group_id?: string | null;

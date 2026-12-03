@@ -1,8 +1,10 @@
-import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Languages, Loader2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Languages, Loader2, Moon, Sunrise } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { API_BASE, api, authFetch } from "@/lib/api";
 import { useMyLanguage } from "@/hooks/use-my-language";
 import { cn } from "@/lib/utils";
@@ -24,7 +26,7 @@ type ShellProps = {
   alreadyDoneBadge?: boolean;
 };
 
-type Beat = 0 | 1 | 2;
+type Beat = 0 | 1 | 2 | 3;
 
 function ColumnHeading({ title, hint }: { title: string; hint: string }) {
   return (
@@ -67,7 +69,27 @@ export default function PreferencesStep({
   const [business, setBusiness] = useState<Lang | "same">( "same");
   const [autoClockOut, setAutoClockOut] = useState<boolean | null>(null);
   const [checklistWithoutClockIn, setChecklistWithoutClockIn] = useState<boolean | null>(null);
+  const [morningBrief, setMorningBrief] = useState("08:30");
+  const [eveningBrief, setEveningBrief] = useState("20:00");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await authFetch(`${API_BASE}/settings/unified/`);
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { morning_brief_time?: string; evening_brief_time?: string };
+        if (data.morning_brief_time) setMorningBrief(data.morning_brief_time.slice(0, 5));
+        if (data.evening_brief_time) setEveningBrief(data.evening_brief_time.slice(0, 5));
+      } catch {
+        /* defaults stay */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const questions = [
     {
@@ -98,6 +120,13 @@ export default function PreferencesStep({
         "If you say no, staff clock in first. Owners and managers are never asked to clock in.",
       ),
     },
+    {
+      title: t("onboarding.preferences.q_briefs", "When should the morning and evening briefs go out?"),
+      hint: t(
+        "onboarding.preferences.q_briefs_hint",
+        "Owners, admins and managers get these on WhatsApp, in the business time zone.",
+      ),
+    },
   ];
 
   const saveBeat = async () => {
@@ -112,8 +141,19 @@ export default function PreferencesStep({
       await saveFloorFlag({ automatic_clock_out: autoClockOut });
       return;
     }
-    if (checklistWithoutClockIn === null) throw new Error("pick");
-    await saveFloorFlag({ allow_checklist_without_clock_in: checklistWithoutClockIn });
+    if (beat === 2) {
+      if (checklistWithoutClockIn === null) throw new Error("pick");
+      await saveFloorFlag({ allow_checklist_without_clock_in: checklistWithoutClockIn });
+      return;
+    }
+    const morning = morningBrief || "08:30";
+    const evening = eveningBrief || "20:00";
+    const res = await authFetch(`${API_BASE}/settings/unified/`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ morning_brief_time: morning, evening_brief_time: evening }),
+    });
+    if (!res.ok) throw new Error("save failed");
   };
 
   const needsChoice =
@@ -127,7 +167,7 @@ export default function PreferencesStep({
     setSaving(true);
     try {
       await saveBeat();
-      if (beat < 2) {
+      if (beat < 3) {
         setBeat((beat + 1) as Beat);
         return;
       }
@@ -165,13 +205,13 @@ export default function PreferencesStep({
 
   return (
     <Shell
-      icon={<Languages className="h-6 w-6" />}
+      icon={beat === 3 ? <Sunrise className="h-6 w-6" /> : <Languages className="h-6 w-6" />}
       title={shellTitle}
       subtitle={shellSubtitle}
       alreadyDoneBadge={alreadyDone}
     >
       <div className="flex items-center gap-1.5" aria-hidden>
-        {[0, 1, 2].map((index) => (
+        {[0, 1, 2, 3].map((index) => (
           <span
             key={index}
             className={cn(
@@ -257,6 +297,37 @@ export default function PreferencesStep({
         </div>
       ) : null}
 
+      {beat === 3 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+            <Label htmlFor="ob-morning-brief" className="flex items-center gap-2 text-sm font-medium text-amber-950 dark:text-amber-100">
+              <Sunrise className="h-4 w-4" aria-hidden />
+              {t("onboarding.preferences.morning_brief", "Morning brief")}
+            </Label>
+            <Input
+              id="ob-morning-brief"
+              type="time"
+              value={morningBrief}
+              onChange={(event) => setMorningBrief(event.target.value)}
+              className="h-11 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+            <Label htmlFor="ob-evening-brief" className="flex items-center gap-2 text-sm font-medium text-indigo-950 dark:text-indigo-100">
+              <Moon className="h-4 w-4" aria-hidden />
+              {t("onboarding.preferences.evening_brief", "Evening brief")}
+            </Label>
+            <Input
+              id="ob-evening-brief"
+              type="time"
+              value={eveningBrief}
+              onChange={(event) => setEveningBrief(event.target.value)}
+              className="h-11 bg-white dark:bg-slate-950"
+            />
+          </div>
+        </div>
+      ) : null}
+
       <Actions
         onSkip={() => {
           void onSkip();
@@ -286,7 +357,7 @@ export default function PreferencesStep({
           onClick={() => void forward()}
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-          {beat === 2 ? t("onboarding.continue", "Continue") : t("onboarding.preferences.next", "Next")}
+          {beat === 3 ? t("onboarding.continue", "Continue") : t("onboarding.preferences.next", "Next")}
         </Button>
       </Actions>
     </Shell>

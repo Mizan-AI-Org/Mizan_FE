@@ -1,6 +1,5 @@
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import {
   Sheet,
   SheetContent,
@@ -13,12 +12,7 @@ import type { DashboardTaskDemandItem } from "@/lib/types";
 import { useLanguage } from "@/hooks/use-language";
 import { DashboardTaskDetailContent } from "@/components/dashboard/DashboardTaskDetailContent";
 import { toast } from "sonner";
-import { COMMAND_ROUTES } from "@/lib/commandCentre";
 import { archiveWithUndo } from "@/lib/archiveApi";
-
-function tasksDemandsDetailHref(taskId: string): string {
-  return `${COMMAND_ROUTES.operations}?task=${taskId}`;
-}
 
 export function DashboardTaskDetailSheet({
   taskId,
@@ -34,7 +28,6 @@ export function DashboardTaskDetailSheet({
   queryKeysToInvalidate?: readonly (readonly unknown[])[];
 }) {
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const taskQuery = useQuery({
@@ -225,10 +218,6 @@ export function DashboardTaskDetailSheet({
                       )
                   : undefined
               }
-              onOpenInbox={() => {
-                onOpenChange(false);
-                navigate(tasksDemandsDetailHref(task.id));
-              }}
             />
           )}
         </div>

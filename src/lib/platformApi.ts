@@ -134,6 +134,7 @@ export type PlatformOverview = {
   growth?: {
     weekly: { users: GrowthPoint[]; tenants: GrowthPoint[] };
     monthly: { users: GrowthPoint[]; tenants: GrowthPoint[] };
+    yearly?: { users: GrowthPoint[]; tenants: GrowthPoint[] };
   };
   health: {
     whatsapp_configured: boolean;
@@ -383,6 +384,7 @@ export type PlatformAgentMetrics = {
   since: string;
   turns: {
     total: number;
+    messages_sent?: number;
     success: number;
     failed: number;
     success_rate: number | null;
@@ -507,6 +509,18 @@ export const platformApi = {
   patchTenant: (id: string, body: Record<string, unknown>) =>
     platformFetch<PlatformTenant>(`/tenants/${id}/`, {
       method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteTenant: (id: string, body: { confirm_name: string; dry_run?: boolean }) =>
+    platformFetch<{
+      deleted?: boolean;
+      restaurant?: string;
+      rows?: Record<string, number>;
+      trial_claims_removed?: number;
+      files_removed?: number;
+      blocked?: string[];
+    }>(`/tenants/${id}/`, {
+      method: "DELETE",
       body: JSON.stringify(body),
     }),
   createTenant: (body: Record<string, unknown>) =>
@@ -753,9 +767,9 @@ export const platformApi = {
     platformFetch<{ deleted: boolean }>(`/agencies/${agencyId}/avenues/${avenueId}/`, { method: "DELETE" }),
   linkRestaurant: (
     agencyId: string,
-    body: { clientId: string; avenueId?: string | null; scopes: AgencyScope[]; targets?: AgencyTargets; context?: string },
+    body: { clientId?: string; clientIds?: string[] },
   ) =>
-    platformFetch<AgencyLink>(`/agencies/${agencyId}/links/`, { method: "POST", body: JSON.stringify(body) }),
+    platformFetch<AgencyLink | AgencyLink[]>(`/agencies/${agencyId}/links/`, { method: "POST", body: JSON.stringify(body) }),
   updateLink: (
     agencyId: string,
     linkId: string,
