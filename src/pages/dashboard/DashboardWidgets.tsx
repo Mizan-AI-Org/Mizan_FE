@@ -128,8 +128,10 @@ import { StaffTagSelector } from "@/components/staff/StaffTagChips";
 import { CalendarEventDialog } from "@/components/dashboard/CalendarEventDialog";
 import type { StaffTag } from "@/lib/staff-tags";
 import { formatDate, formatDateTime, formatTime, translateWidgetTaskSubtitle } from "@/lib/localeTag";
-import { ProjectAccessDialog } from "@/components/dashboard/ProjectAccessDialog";
+import { ProjectAccessDialog, PROJECT_ACCESS_BUTTON_CLASS } from "@/components/dashboard/ProjectAccessDialog";
+import { ProjectDetailSheet } from "@/components/dashboard/ProjectDetailSheet";
 import { localizeAgeLabel } from "@/lib/localizeAgeLabel";
+import { checklistLabel, displayPersonName } from "@/lib/displayText";
 
 import { useLanguage } from "@/hooks/use-language";
 
@@ -724,6 +726,8 @@ export type DashboardCustomWidgetDef = {
   category_id?: string | null;
   routing_keywords?: string[];
   created_at?: string | null;
+  deadline?: string | null;
+  closed_at?: string | null;
   access?: { restricted?: boolean; member_ids?: string[] };
 };
 
@@ -3691,7 +3695,7 @@ function StaffDailyProgressCard({
           if (!hasProgress) return null;
           const pct = Math.max(0, Math.min(100, Number(row.pct) || 0));
           const processLabel = row.process_names?.length
-            ? row.process_names.join(", ")
+            ? row.process_names.map((name) => checklistLabel(name, t)).join(", ")
             : undefined;
           return (
             <li
@@ -3704,7 +3708,7 @@ function StaffDailyProgressCard({
                     className="truncate text-[13px] font-medium text-slate-900 dark:text-white"
                     title={row.name}
                   >
-                    {row.name || t("dashboard.staff_daily_progress.fallback_name")}
+                    {displayPersonName(row.name) || t("dashboard.staff_daily_progress.fallback_name")}
                   </div>
                   {processLabel ? (
                     <div className="truncate text-[11px] text-slate-400 dark:text-slate-500" title={processLabel}>
@@ -5971,6 +5975,7 @@ export function CustomWidgetTasksCard({
   t,
   navigate,
   canManageAccess = false,
+  canEdit = false,
 }: {
   def: DashboardCustomWidgetDef;
   cardBase: string;
@@ -5978,6 +5983,7 @@ export function CustomWidgetTasksCard({
   t: (key: string, options?: Record<string, string | number> | string) => string;
   navigate: NavigateFunction;
   canManageAccess?: boolean;
+  canEdit?: boolean;
 }) {
   const qc = useQueryClient();
   const [tab, setTab] = useState<TasksDemandsTab>("pending");
@@ -5985,6 +5991,7 @@ export function CustomWidgetTasksCard({
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState(false);
   const customDropTarget = def.slot_id || `${CUSTOM_WIDGET_PREFIX}${def.id}`;
   const queryKey = useMemo(
     () => ["dashboard", "custom-widget-tasks", def.id, 5] as const,
@@ -6181,36 +6188,47 @@ export function CustomWidgetTasksCard({
           t={t}
         />
       ) : null}
-      <CardHeader className={`${cardHeaderBase} pb-2 pt-5 !flex-col !items-stretch gap-2 !space-y-0`}>
+      <CardHeader
+        className={`${cardHeaderBase} cursor-pointer pb-2 pt-5 !flex-col !items-stretch gap-2 !space-y-0`}
+        onClick={() => setProjectOpen(true)}
+      >
         <div className="flex w-full min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800/90 dark:text-slate-300">
               <Icon className="h-5 w-5" aria-hidden />
             </div>
-            <CardTitle className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">
+            <CardTitle className="min-w-0 flex-1 text-left text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate hover:underline underline-offset-2">
               {def.title}
             </CardTitle>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <WidgetPercentChip pct={donePct} />
+        </div>
+        {def.subtitle || canManageAccess ? (
+          <div className="flex w-full min-w-0 items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="w-10 shrink-0" aria-hidden />
+              {def.subtitle ? (
+                <p className="min-w-0 flex-1 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {translateWidgetTaskSubtitle(def.subtitle, t) ?? def.subtitle}
+                </p>
+              ) : null}
+            </div>
             {canManageAccess ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 gap-1 px-1.5 text-[10px] font-medium"
-                onClick={() => setAccessOpen(true)}
+                className={PROJECT_ACCESS_BUTTON_CLASS}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAccessOpen(true);
+                }}
               >
                 <Lock className="h-3 w-3" aria-hidden />
                 {t("dashboard.project_access.button")}
               </Button>
             ) : null}
-            <WidgetPercentChip pct={donePct} />
           </div>
-        </div>
-        {def.subtitle ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug px-0.5">
-            {translateWidgetTaskSubtitle(def.subtitle, t) ?? def.subtitle}
-          </p>
         ) : null}
       </CardHeader>
 
@@ -6294,18 +6312,15 @@ export function CustomWidgetTasksCard({
                         {row.assignee ? (
                           <div
                             className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[10px] font-bold text-white"
-                            aria-label={row.assignee.name}
-                            title={row.assignee.name}
+                            aria-label={displayPersonName(row.assignee.name)}
+                            title={displayPersonName(row.assignee.name)}
                           >
                             {row.assignee.initials}
                           </div>
                         ) : (
-                          <div
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-400"
-                            title={t("dashboard.tasks_demands.unassigned")}
-                          >
-                            ?
-                          </div>
+                          <span className="inline-flex items-center rounded-full border border-dashed border-slate-300 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:border-slate-600 dark:text-slate-400">
+                            {t("dashboard.project.unassigned")}
+                          </span>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -6315,18 +6330,25 @@ export function CustomWidgetTasksCard({
                             <span className="truncate">{srcLabel}</span>
                           </div>
                         ) : null}
-                        <div className="text-[13px] font-semibold text-slate-900 dark:text-white leading-snug truncate">
+                        <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-900 dark:text-white" title={row.title}>
                           {row.title}
                         </div>
-                        {row.ai_summary || row.description ? (
-                          <div className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 leading-snug line-clamp-1">
-                            {t("dashboard.tasks_demands.ai_prefix")}{" "}
-                            {row.ai_summary || row.description}
-                          </div>
-                        ) : null}
+                        {(() => {
+                          const raw = (row.ai_summary || row.description || "").trim();
+                          if (!raw) return null;
+                          const line = localizeAiSummaryLine(raw, t).trim();
+                          const prefix = t("dashboard.category_tasks.ai_part_of_project").trim();
+                          const rest = line.replace(new RegExp(`^${prefix}\\s*`, "i"), "").trim();
+                          if (!rest || rest.toLowerCase() === def.title.trim().toLowerCase()) return null;
+                          return (
+                            <div className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-emerald-600 dark:text-emerald-400">
+                              {t("dashboard.tasks_demands.ai_prefix")} {line}
+                            </div>
+                          );
+                        })()}
                         {row.assignee ? (
                           <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            {row.assignee.name}
+                            {displayPersonName(row.assignee.name)}
                           </div>
                         ) : null}
                       </div>
@@ -6473,6 +6495,14 @@ export function CustomWidgetTasksCard({
         }}
         widgetTitle={def.title}
         queryKeysToInvalidate={[queryKey]}
+      />
+      <ProjectDetailSheet
+        def={def}
+        open={projectOpen}
+        onOpenChange={setProjectOpen}
+        t={t}
+        canManageAccess={canManageAccess}
+        canEdit={canEdit}
       />
     </Card>
   );
@@ -7431,6 +7461,7 @@ export function DashboardWidgetById({
         t={t}
         navigate={navigate}
         canManageAccess={hasRole(["SUPER_ADMIN", "OWNER", "ADMIN"])}
+        canEdit={hasRole(["SUPER_ADMIN", "OWNER", "ADMIN", "MANAGER"])}
       />
     );
   }

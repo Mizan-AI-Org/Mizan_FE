@@ -31,12 +31,11 @@ export default function TenantAgencyStatus({ tenantId, restaurantType }: { tenan
       {isAgency ? (
         <>
           <p className={opsMuted}>
-            This tenant is an agency: the restaurants connected to it send it their breakdowns, cleaning, security and
-            shared-area issues.
+            This tenant is an agency: connected restaurants send it incidents Miya routes for support.
           </p>
           <div className="flex flex-wrap gap-2">
             <Link to={`/admin/agencies/${tenantId}`} className={opsLink}>
-              Connected restaurants and targets →
+              Connected restaurants →
             </Link>
             <button type="button" className={opsBtnGhost} disabled={demote.isPending} onClick={() => demote.mutate()}>
               Remove agency status

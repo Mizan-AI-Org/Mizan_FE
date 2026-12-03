@@ -943,10 +943,26 @@ export class BackendService {
       category_id?: string | null;
       routing_keywords?: string[];
       created_at?: string | null;
+      deadline?: string | null;
+      closed_at?: string | null;
       access?: { restricted?: boolean; member_ids?: string[] };
     }>;
   }> {
     return this.fetchWithError("/dashboard/custom-widgets/");
+  }
+
+  async closeDashboardCustomWidget(id: string): Promise<{ widget: { id: string; closed_at?: string | null } }> {
+    return this.fetchWithError(`/dashboard/custom-widgets/${id}/close/`, { method: "POST" });
+  }
+
+  async updateDashboardTaskDetails(
+    taskId: string,
+    body: { dueAt?: string | null; title?: string; notes?: string },
+  ): Promise<DashboardTaskDemandItem> {
+    return this.fetchWithError(`/dashboard/tasks-demands/${taskId}/`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
   }
 
   /**
@@ -1876,6 +1892,8 @@ export class BackendService {
       category_id?: string | null;
       routing_keywords?: string[];
       access?: { restricted: boolean; member_ids: string[] };
+      deadline?: string | null;
+      closed_at?: string | null;
     },
   ): Promise<{
     widget: {
@@ -1893,6 +1911,67 @@ export class BackendService {
     return this.fetchWithError(`/dashboard/custom-widgets/${id}/`, {
       method: "PATCH",
       body: JSON.stringify(body ?? {}),
+    });
+  }
+
+  async listProjectDocuments(widgetId: string): Promise<{
+    documents: Array<{
+      id: string;
+      widgetId: string;
+      title: string;
+      url: string;
+      file_url?: string;
+      mimeType?: string;
+      sizeBytes?: number;
+      source?: string;
+      uploadedBy?: string | null;
+      uploadedByName?: string;
+      createdAt?: string | null;
+    }>;
+  }> {
+    return this.fetchWithError(`/dashboard/custom-widgets/${widgetId}/documents/`);
+  }
+
+  async uploadProjectDocument(
+    widgetId: string,
+    file: File,
+    title?: string,
+  ): Promise<{
+    document: {
+      id: string;
+      title: string;
+      url: string;
+      source?: string;
+      uploadedByName?: string;
+      createdAt?: string | null;
+    };
+  }> {
+    const form = new FormData();
+    form.append("file", file);
+    if (title) form.append("title", title);
+    const headers = this.getHeaders();
+    delete headers["Content-Type"];
+    const response = await fetch(`${API_BASE}/dashboard/custom-widgets/${widgetId}/documents/`, {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    if (!response.ok) {
+      let message = "Request failed";
+      try {
+        const err = await response.json();
+        message = err.message_for_user || err.detail || err.error || err.message || message;
+      } catch {
+        message = `Request failed (${response.status})`;
+      }
+      throw new Error(message);
+    }
+    return response.json();
+  }
+
+  async deleteProjectDocument(widgetId: string, documentId: string): Promise<void> {
+    await this.fetchWithError(`/dashboard/project-documents/${documentId}/`, {
+      method: "DELETE",
     });
   }
 

@@ -48,7 +48,7 @@ type NavGroup = {
 
 const RAIL_EXPANDED = 248;
 const RAIL_COLLAPSED = 72;
-const ICON = "h-[22px] w-[22px]";
+const ICON = "h-[22px] w-[22px] shrink-0";
 
 function domainLeaves(id: DomainId): NavLeaf[] {
   return DOMAIN_SECTIONS[id];
@@ -193,29 +193,32 @@ function setRailWidthVar(collapsed: boolean) {
 
 function navItemClass(active: boolean, collapsed: boolean) {
   return cn(
-    "group relative flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2.5 text-body font-semibold transition-all duration-os",
-    collapsed && "justify-center px-0",
+    "group relative flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm font-semibold leading-snug transition-all duration-os",
+    collapsed && "min-h-11 justify-center px-0",
     active
       ? [
-        "bg-primary/[0.11] font-bold text-foreground ring-1 ring-inset ring-primary/20",
+        "bg-primary/[0.14] font-bold text-foreground ring-1 ring-inset ring-primary/25 shadow-sm",
         "[&>svg:first-of-type]:text-primary",
         "before:absolute before:inset-inline-start-0 before:top-1/2 before:h-6 before:w-[3px]",
         "before:-translate-y-1/2 before:rounded-e-full before:bg-primary before:content-['']",
       ]
-      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground",
+      : [
+        "text-foreground/90 [&>svg:first-of-type]:text-foreground/75",
+        "hover:bg-primary/[0.08] hover:text-foreground hover:[&>svg:first-of-type]:text-primary/90",
+      ],
   );
 }
 
 function navChildItemClass(active: boolean) {
   return cn(
-    "relative flex min-h-10 w-full items-center gap-2 rounded-md px-2.5 py-2 text-start text-body font-normal transition-all duration-os",
+    "relative flex min-h-10 w-full items-center gap-2 rounded-md px-2.5 py-2 text-start text-[13px] font-medium leading-snug transition-all duration-os",
     active
       ? [
-        "bg-primary/[0.11] font-medium text-foreground ring-1 ring-inset ring-primary/20",
+        "bg-primary/[0.12] text-foreground ring-1 ring-inset ring-primary/20",
         "before:absolute before:inset-inline-start-0 before:top-1/2 before:h-5 before:w-[3px]",
         "before:-translate-y-1/2 before:rounded-e-full before:bg-primary before:content-['']",
       ]
-      : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+      : "text-foreground/78 hover:bg-primary/[0.06] hover:text-foreground",
   );
 }
 
@@ -316,7 +319,7 @@ export function IntentRail({ className }: { className?: string }) {
       )}
       aria-label={t("nav.primary")}
     >
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3 pt-3">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 pt-5">
         {visible.map((group) => {
           const Icon = group.icon;
           const label = t(group.labelKey);
@@ -431,7 +434,7 @@ export function IntentRail({ className }: { className?: string }) {
 
       <div
         className={cn(
-          "mt-auto space-y-1 border-t border-sidebar-border p-2",
+          "mt-auto space-y-0.5 border-t border-sidebar-border p-1.5",
           collapsed && "flex flex-col items-center",
         )}
       >
@@ -449,9 +452,9 @@ export function IntentRail({ className }: { className?: string }) {
             });
           }}
           className={cn(
-            "flex min-h-10 items-center gap-3 rounded-control px-2.5 text-caption text-muted-foreground",
-            "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            collapsed ? "w-10 justify-center px-0" : "w-full",
+            "flex min-h-10 items-center gap-2.5 rounded-control px-2.5 py-2 text-xs font-medium text-foreground/70",
+            "hover:bg-primary/[0.06] hover:text-foreground",
+            collapsed ? "w-11 justify-center px-0" : "w-full",
           )}
           aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >

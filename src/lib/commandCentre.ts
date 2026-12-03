@@ -24,6 +24,7 @@ export function normalizeOperationsDeepLink(href: string): string {
 
 export const COMMAND_ROUTES = {
   operations: "/dashboard/operations/live",
+  overdue: "/dashboard/operations/live?focus=overdue",
   compliance: "/dashboard/operations/live?view=compliance",
   incidents: "/dashboard/operations/live?view=incidents",
   performance: "/dashboard/employees/performance",

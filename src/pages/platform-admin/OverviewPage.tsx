@@ -140,7 +140,7 @@ function HealthDot({ ok, label }: { ok: boolean; label: string }) {
 }
 
 export default function OverviewPage() {
-  const [range, setRange] = useState<"weekly" | "monthly">("weekly");
+  const [range, setRange] = useState<"weekly" | "monthly" | "yearly">("weekly");
   const { data, isLoading, error } = useQuery({
     queryKey: ["platform-overview"],
     queryFn: () => platformApi.overview(),
@@ -156,10 +156,12 @@ export default function OverviewPage() {
     queryFn: () => platformApi.agentMetrics({ days: "90" }),
   });
 
+  const growthPeriod = data?.growth?.[range];
+
   const chartData = useMemo(() => {
-    if (!data?.growth) return [];
-    const users = data.growth[range].users;
-    const tenants = data.growth[range].tenants;
+    if (!growthPeriod) return [];
+    const users = growthPeriod.users;
+    const tenants = growthPeriod.tenants;
     return users.map((u, i) => ({
       label: u.label,
       users: u.cumulative,
@@ -167,7 +169,10 @@ export default function OverviewPage() {
       tenants: tenants[i]?.cumulative ?? 0,
       tenantsNew: tenants[i]?.new ?? 0,
     }));
-  }, [data, range]);
+  }, [growthPeriod]);
+
+  const growthCaption =
+    range === "weekly" ? "last 12 weeks" : range === "monthly" ? "last 12 months" : "last 12 years";
 
   if (isLoading) {
     return (
@@ -201,7 +206,7 @@ export default function OverviewPage() {
           </p>
         </div>
         <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-card p-1 shadow-sm">
-          {(["weekly", "monthly"] as const).map((key) => (
+          {(["weekly", "monthly", "yearly"] as const).map((key) => (
             <button
               key={key}
               type="button"
@@ -256,7 +261,7 @@ export default function OverviewPage() {
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">User & tenant growth</h3>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Cumulative totals · {range === "weekly" ? "last 12 weeks" : "last 12 months"}
+              Cumulative totals · {growthCaption}
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -436,9 +441,9 @@ export default function OverviewPage() {
               </p>
             </div>
             <div>
-              <p className="text-slate-500 dark:text-slate-400">Avg quality</p>
+              <p className="text-slate-500 dark:text-slate-400">Messages sent</p>
               <p className="text-xl font-bold tabular-nums">
-                {agentMetrics?.evaluation?.avg_quality ?? "—"}
+                {agentMetrics?.turns?.messages_sent ?? "—"}
               </p>
             </div>
             <div>

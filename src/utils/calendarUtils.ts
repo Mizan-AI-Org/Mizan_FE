@@ -98,11 +98,10 @@ export const parseShiftTime = (shift: Shift, baseDate: Date, timezone: string): 
     endDate = addDays(endDate, 1);
   }
 
-  // Convert to target timezone
-  const displayStart = convertToTimezone(startDate, timezone);
-  const displayEnd = convertToTimezone(endDate, timezone);
-
-  return { start: displayStart, end: displayEnd };
+  // start/end are already the site's wall-clock hours (HH:mm). A second timezone
+  // conversion moved a 04:00 shift onto the 16:00 row.
+  void timezone;
+  return { start: startDate, end: endDate };
 };
 
 export const calculateShiftPosition = (
@@ -276,12 +275,11 @@ export const getResponsiveConfig = (containerWidth: number): CalendarConfig => {
   }
 };
 
-export const formatShiftTime = (date: Date, timezone: string): string => {
-  // Use Intl.DateTimeFormat for timezone-aware formatting
-  return new Intl.DateTimeFormat('en-US', {
+export const formatShiftTime = (date: Date, timezone: string, hour12 = true): string => {
+  return new Intl.DateTimeFormat(hour12 ? 'en-US' : 'fr-FR', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: true,
+    hour12,
     timeZone: timezone
   }).format(date);
 };

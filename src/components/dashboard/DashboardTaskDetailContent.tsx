@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,6 @@ export function DashboardTaskDetailContent({
   isSaving,
   isAssigneeUpdating,
   t,
-  onOpenInbox,
   onArchive,
 }: {
   task: DashboardTaskDemandItem;
@@ -92,7 +92,6 @@ export function DashboardTaskDetailContent({
   isSaving?: boolean;
   isAssigneeUpdating?: boolean;
   t: (key: string, options?: Record<string, string | number>) => string;
-  onOpenInbox?: () => void;
   /** Archive the task (30-day undo); only for dashboard tasks. */
   onArchive?: () => void;
 }) {
@@ -136,6 +135,8 @@ export function DashboardTaskDetailContent({
   const secondaryStatuses = dashboardTaskSecondaryStatuses(task.status, primaryAction?.nextStatus ?? null);
   // Got it = seen, not started. Need help = the "I can't" path: the accountable owner is told.
   const canSignal = task.status !== "COMPLETED" && task.status !== "CANCELLED";
+  const statusActions = task.kind !== "invoice" && !!onStatusChange;
+  const showMoreMenu = (statusActions && (secondaryStatuses.length > 0 || canSignal)) || !!onArchive;
   const dueLabel = task.due_date
     ? new Date(task.due_date).toLocaleDateString(localeTag(language), {
         weekday: "short",
@@ -436,13 +437,13 @@ export function DashboardTaskDetailContent({
       </div>
 
       <div className="shrink-0 space-y-2 border-t border-border/60 pt-4">
-        {task.kind === "invoice" || !onStatusChange ? null : (
+        {statusActions || onArchive ? (
         <div className="flex flex-wrap items-center gap-2">
-          {primaryAction ? (
+          {statusActions && primaryAction ? (
             <Button
               className="flex-1 sm:flex-none gap-1.5"
               disabled={isUpdating || isSaving}
-              onClick={() => onStatusChange(primaryAction.nextStatus)}
+              onClick={() => onStatusChange?.(primaryAction.nextStatus)}
             >
               {primaryAction.nextStatus === "ACCEPTED" && <ThumbsUp className="h-4 w-4" aria-hidden />}
               {primaryAction.nextStatus === "IN_PROGRESS" && <Play className="h-4 w-4" aria-hidden />}
@@ -450,7 +451,7 @@ export function DashboardTaskDetailContent({
               {primaryAction.label}
             </Button>
           ) : null}
-          {multiAssignMode ? (
+          {statusActions && multiAssignMode ? (
             <Button
               variant={primaryAction ? "outline" : "default"}
               className="flex-1 sm:flex-none"
@@ -460,7 +461,7 @@ export function DashboardTaskDetailContent({
               {t("common.save", { defaultValue: "Save" })}
             </Button>
           ) : null}
-          {secondaryStatuses.length > 0 || canSignal ? (
+          {showMoreMenu ? (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={isUpdating || isSaving} className="gap-1.5">
@@ -469,50 +470,40 @@ export function DashboardTaskDetailContent({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52 z-[4000]">
-                {canSignal ? (
+                {statusActions && canSignal ? (
                   <>
-                    <DropdownMenuItem onClick={() => onStatusChange("GOT_IT")}>
+                    <DropdownMenuItem onClick={() => onStatusChange?.("GOT_IT")}>
                       {t("dashboard.task_detail.got_it", { defaultValue: "Got it" })}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onStatusChange("NEED_HELP")}>
+                    <DropdownMenuItem onClick={() => onStatusChange?.("NEED_HELP")}>
                       {t("dashboard.task_detail.need_help", { defaultValue: "Need help" })}
                     </DropdownMenuItem>
                   </>
                 ) : null}
-                {secondaryStatuses.map((nextStatus) => (
-                  <DropdownMenuItem
-                    key={nextStatus}
-                    onClick={() => onStatusChange(nextStatus)}
-                  >
-                    {dashboardTaskStatusLabel(nextStatus, t)}
-                  </DropdownMenuItem>
-                ))}
+                {statusActions
+                  ? secondaryStatuses.map((nextStatus) => (
+                      <DropdownMenuItem
+                        key={nextStatus}
+                        onClick={() => onStatusChange?.(nextStatus)}
+                      >
+                        {dashboardTaskStatusLabel(nextStatus, t)}
+                      </DropdownMenuItem>
+                    ))
+                  : null}
+                {onArchive ? (
+                  <>
+                    {statusActions && (canSignal || secondaryStatuses.length > 0) ? (
+                      <DropdownMenuSeparator />
+                    ) : null}
+                    <DropdownMenuItem onClick={onArchive}>
+                      <Archive className="h-3.5 w-3.5" aria-hidden />
+                      {t("archive.archive_task")}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-        </div>
-        )}
-        {onArchive || onOpenInbox ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {onArchive ? (
-          <button
-            type="button"
-            onClick={onArchive}
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-          >
-            <Archive className="h-3.5 w-3.5" aria-hidden />
-            {t("archive.archive_task")}
-          </button>
-        ) : null}
-        {onOpenInbox ? (
-          <button
-            type="button"
-            onClick={onOpenInbox}
-            className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-          >
-            {t("dashboard.task_detail.open_inbox", { defaultValue: "Open in staff inbox" })}
-          </button>
-        ) : null}
         </div>
         ) : null}
       </div>

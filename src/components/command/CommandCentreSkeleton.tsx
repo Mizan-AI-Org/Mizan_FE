@@ -30,8 +30,8 @@ export function CommandCentreSkeleton({ className }: { className?: string }) {
         <Skeleton className="h-4 w-full max-w-md" />
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
+      <section className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className={cn(MIZAN_ELEVATED_CARD, "p-5")}>
             <Skeleton className="mb-2 h-4 w-24" />
             <Skeleton className="h-8 w-12" />

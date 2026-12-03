@@ -43,6 +43,47 @@ function initialsFor(row: StaffPickerRow): string {
   return "?";
 }
 
+const PERSON_TONES = [
+  {
+    chip: "border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-50",
+    avatar: "bg-sky-500 text-white",
+  },
+  {
+    chip: "border-violet-200 bg-violet-50 text-violet-950 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-50",
+    avatar: "bg-violet-500 text-white",
+  },
+  {
+    chip: "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-50",
+    avatar: "bg-amber-500 text-white",
+  },
+  {
+    chip: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-50",
+    avatar: "bg-emerald-600 text-white",
+  },
+  {
+    chip: "border-rose-200 bg-rose-50 text-rose-950 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-50",
+    avatar: "bg-rose-500 text-white",
+  },
+  {
+    chip: "border-teal-200 bg-teal-50 text-teal-950 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-50",
+    avatar: "bg-teal-600 text-white",
+  },
+  {
+    chip: "border-orange-200 bg-orange-50 text-orange-950 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-50",
+    avatar: "bg-orange-500 text-white",
+  },
+  {
+    chip: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-950 dark:border-fuchsia-800 dark:bg-fuchsia-950/50 dark:text-fuchsia-50",
+    avatar: "bg-fuchsia-600 text-white",
+  },
+] as const;
+
+function toneFor(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 33 + id.charCodeAt(i)) >>> 0;
+  return PERSON_TONES[hash % PERSON_TONES.length];
+}
+
 function formatRole(role?: string): string | null {
   const raw = (role || "").trim();
   if (!raw) return null;
@@ -59,22 +100,17 @@ function StaffAvatar({
   row,
   size = "sm",
   className,
+  tone,
 }: {
   row?: StaffPickerRow | null;
   size?: "sm" | "md";
   className?: string;
+  tone?: string;
 }) {
   const dim = size === "md" ? "h-8 w-8 text-xs" : "h-7 w-7 text-[10px]";
   return (
     <Avatar className={cn(dim, className)}>
-      <AvatarFallback
-        className={cn(
-          "font-semibold",
-          size === "md"
-            ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
-            : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-        )}
-      >
+      <AvatarFallback className={cn("font-semibold", tone ?? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200")}>
         {row ? initialsFor(row) : "?"}
       </AvatarFallback>
     </Avatar>
@@ -203,19 +239,23 @@ export function CategoryOwnerPicker({
           {selectedIds.map((id) => {
             const row = rowForId(id);
             const label = labelForId(id);
+            const tone = toneFor(id);
             return (
               <Badge
                 key={id}
                 variant="secondary"
-                className="h-auto shrink-0 gap-1.5 rounded-full border border-slate-200/90 bg-white py-1 pl-1 pr-1.5 text-xs font-medium shadow-sm dark:border-slate-700 dark:bg-slate-900 max-w-full"
+                className={cn(
+                  "h-auto max-w-full shrink-0 gap-1.5 rounded-full border py-1 pl-1 pr-1.5 text-xs font-medium shadow-sm",
+                  tone.chip,
+                )}
               >
-                <StaffAvatar row={row} />
+                <StaffAvatar row={row} tone={tone.avatar} />
                 <span className="max-w-[140px] truncate leading-tight">{label}</span>
                 {!disabled ? (
                   <button
                     type="button"
                     onClick={() => remove(id)}
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-slate-100 hover:text-foreground dark:hover:bg-slate-800"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-current/70 hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
                     aria-label={t("onboarding.owners.remove_person", "Remove")}
                   >
                     <X className="h-3 w-3" />
@@ -235,13 +275,13 @@ export function CategoryOwnerPicker({
             disabled={disabled}
             className={cn(
               "h-auto min-h-9 w-full justify-between gap-2 rounded-xl border-slate-200/90 bg-white px-2.5 py-2 text-left font-normal shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40",
-              !multiple && selectedIds.length > 0 && "border-emerald-200/80 dark:border-emerald-900/50",
+              !multiple && selectedIds.length > 0 && toneFor(selectedIds[0]).chip,
             )}
           >
             <span className="flex min-w-0 flex-1 items-center gap-2">
               {!multiple && primaryRow ? (
                 <>
-                  <StaffAvatar row={primaryRow} size="md" />
+                  <StaffAvatar row={primaryRow} size="md" tone={toneFor(selectedIds[0]).avatar} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-50">
                       {labelForId(selectedIds[0])}
@@ -368,7 +408,7 @@ export function CategoryOwnerPicker({
                                   : "aria-selected:bg-emerald-50 dark:aria-selected:bg-emerald-950/35"),
                             )}
                           >
-                            <StaffAvatar row={row} />
+                            <StaffAvatar row={row} tone={picked ? toneFor(row.id).avatar : undefined} />
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-sm font-medium leading-tight">{displayName}</div>
                               {subtitle ? (

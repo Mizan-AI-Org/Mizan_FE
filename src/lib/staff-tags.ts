@@ -1,8 +1,7 @@
 /**
  * Canonical staff-tag vocabulary (mirrors ``accounts.staff_tags`` on
- * the backend). Each tag describes the operational *context* a person
- * works in - KITCHEN / SERVICE / FRONT_OFFICE / … - and complements
- * ``CustomUser.role`` (the formal job title).
+ * the backend). Identity tags (Female / Male / …) plus operational
+ * departments (KITCHEN / SERVICE / …). Complements ``CustomUser.role``.
  *
  * Why duplicate the list on the frontend?
  * - We want zero-network rendering of tag chips on first paint.
@@ -16,7 +15,9 @@
  * merge that extra vocabulary in.
  */
 
-export const STAFF_TAGS = [
+export const IDENTITY_TAGS = ["FEMALE", "MALE", "NONBINARY"] as const;
+
+export const DEPARTMENT_TAGS = [
     "KITCHEN",
     "SERVICE",
     "FRONT_OFFICE",
@@ -29,9 +30,14 @@ export const STAFF_TAGS = [
     "MARKETING",
 ] as const;
 
+export const STAFF_TAGS = [...IDENTITY_TAGS, ...DEPARTMENT_TAGS] as const;
+
+export type IdentityTag = (typeof IDENTITY_TAGS)[number];
+export type DepartmentTag = (typeof DEPARTMENT_TAGS)[number];
 export type StaffTag = (typeof STAFF_TAGS)[number];
 
 export const STAFF_TAG_SET: ReadonlySet<string> = new Set(STAFF_TAGS);
+export const IDENTITY_TAG_SET: ReadonlySet<string> = new Set(IDENTITY_TAGS);
 
 /**
  * Backend ``StaffRequest.category`` → ordered list of candidate
@@ -53,6 +59,38 @@ export const CATEGORY_TO_TAGS: Record<string, readonly StaffTag[]> = {
     MEETING: ["MANAGEMENT", "ADMINISTRATION"],
 };
 
+const DEPARTMENT_TO_TAG: Record<string, DepartmentTag> = {
+    kitchen: "KITCHEN",
+    cuisine: "KITCHEN",
+    "front of house": "FRONT_OFFICE",
+    foh: "FRONT_OFFICE",
+    "front office": "FRONT_OFFICE",
+    service: "SERVICE",
+    salle: "SERVICE",
+    bar: "SERVICE",
+    management: "MANAGEMENT",
+    direction: "MANAGEMENT",
+    operations: "BACK_OFFICE",
+    "back office": "BACK_OFFICE",
+    "back of house": "BACK_OFFICE",
+    boh: "BACK_OFFICE",
+    housekeeping: "HOUSEKEEPING",
+    purchases: "PURCHASES",
+    marketing: "MARKETING",
+    administration: "ADMINISTRATION",
+};
+
+export function departmentToStaffTag(department: string | null | undefined): DepartmentTag | null {
+    const key = String(department || "").trim().toLowerCase().replace(/\s+/g, " ");
+    return DEPARTMENT_TO_TAG[key] ?? null;
+}
+
+export function withDepartmentTag(tags: readonly string[], department: string | null | undefined): string[] {
+    const extra = departmentToStaffTag(department);
+    const next = extra && !tags.includes(extra) ? [...tags, extra] : [...tags];
+    return normalizeStaffTags(next);
+}
+
 /**
  * Folds free-text into the canonical UPPER_SNAKE form so we can
  * accept slightly sloppier input (a copy-pasted ``"Front Office"`` or
@@ -71,17 +109,27 @@ export function isCanonicalStaffTag(value: unknown): value is StaffTag {
     return tag !== null && STAFF_TAG_SET.has(tag);
 }
 
-export function normalizeStaffTags(values: unknown): StaffTag[] {
+export function normalizeStaffTags(values: unknown, extra: string[] = []): string[] {
     if (!Array.isArray(values)) return [];
+    const custom = new Set(extra.map((tag) => tag.trim().toUpperCase().replace(/\s+/g, "_")).filter(Boolean));
     const seen = new Set<string>();
-    const out: StaffTag[] = [];
+    let lastIdentity: IdentityTag | null = null;
+    const out: string[] = [];
+    const own: string[] = [];
     for (const raw of values) {
-        const tag = normalizeStaffTag(raw);
-        if (!tag || seen.has(tag) || !STAFF_TAG_SET.has(tag)) continue;
+        const tag = String(raw || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+        if (!tag || seen.has(tag)) continue;
+        if (!STAFF_TAG_SET.has(tag) && !custom.has(tag)) continue;
         seen.add(tag);
-        out.push(tag as StaffTag);
+        if (IDENTITY_TAG_SET.has(tag)) {
+            lastIdentity = tag as IdentityTag;
+            continue;
+        }
+        if (STAFF_TAG_SET.has(tag)) out.push(tag);
+        else own.push(tag);
     }
-    return out;
+    if (lastIdentity) out.push(lastIdentity);
+    return [...STAFF_TAGS.filter((tag) => out.includes(tag)), ...own];
 }
 
 /**
@@ -92,6 +140,12 @@ export function normalizeStaffTags(values: unknown): StaffTag[] {
  * down a notch so chips don't glow on pure black.
  */
 export const STAFF_TAG_TONE: Record<StaffTag, string> = {
+    FEMALE:
+        "bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300",
+    MALE:
+        "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300",
+    NONBINARY:
+        "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950/50 dark:text-fuchsia-300",
     KITCHEN:
         "bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300",
     SERVICE:

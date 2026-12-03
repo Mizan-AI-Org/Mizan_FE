@@ -16,6 +16,10 @@ import {
 
 const PRIVILEGED = new Set<string>(PRIVILEGED_ROLES);
 
+/** Compact Access control: same row as the task-count subtitle, right side, glows on hover. */
+export const PROJECT_ACCESS_BUTTON_CLASS =
+  "min-h-0 h-5 gap-0.5 px-1.5 py-0 text-[9px] font-medium leading-none border-emerald-300/80 text-emerald-800 dark:border-emerald-700/70 dark:text-emerald-200 [&_svg]:size-2.5 transition-all duration-300 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-900 hover:shadow-[0_0_14px_4px_rgba(16,185,129,0.45)] hover:ring-1 hover:ring-emerald-400/70 dark:hover:bg-emerald-950/50 dark:hover:shadow-[0_0_16px_4px_rgba(16,185,129,0.35)]";
+
 type Access = { restricted?: boolean; member_ids?: string[] };
 
 type Props = {
@@ -74,7 +78,7 @@ export function ProjectAccessDialog({ open, onOpenChange, widgetId, title, acces
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="z-[3200] max-w-md" overlayClassName="z-[3190]">
         <DialogHeader>
           <DialogTitle>{t("dashboard.project_access.title", { title })}</DialogTitle>
         </DialogHeader>

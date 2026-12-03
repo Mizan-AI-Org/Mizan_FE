@@ -17,7 +17,6 @@ import { useLanguage } from "@/hooks/use-language";
 import { useBusinessLocations } from "@/hooks/use-business-locations";
 import { StaffTagSelector } from "@/components/staff/StaffTagChips";
 import { StaffResponsibilities } from "@/components/responsibilities/StaffResponsibilities";
-import type { StaffTag } from "@/lib/staff-tags";
 import { normalizeStaffTags } from "@/lib/staff-tags";
 
 interface StaffMember {
@@ -76,7 +75,7 @@ const EditStaffModal: React.FC<EditStaffModalProps> = ({ isOpen, onClose, staffM
     const [primaryLocation, setPrimaryLocation] = useState<string>('');
     const [allowedLocations, setAllowedLocations] = useState<string[]>([]);
     const [managedLocations, setManagedLocations] = useState<string[]>([]);
-    const [tags, setTags] = useState<StaffTag[]>([]);
+    const [tags, setTags] = useState<string[]>([]);
 
     const { data: locations = [] } = useBusinessLocations();
     const multiLocation = locations.length >= 2;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
     Card,
     CardContent,
@@ -154,6 +154,7 @@ export const WeeklyTimeGridView: React.FC<WeeklyTimeGridViewProps> = ({
     const [dragEnd, setDragEnd] = useState<{ day: number; hour: number } | null>(null);
     const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
     const [showShiftDetails] = useState(false);
+    const gridScrollerRef = useRef<HTMLDivElement>(null);
 
     const getWeekStart = (date: Date) => {
         const d = new Date(date);
@@ -191,6 +192,14 @@ export const WeeklyTimeGridView: React.FC<WeeklyTimeGridViewProps> = ({
             setHoveredShiftId(shift?.id || null);
         }
     });
+
+    useEffect(() => {
+        const node = gridScrollerRef.current;
+        if (!node) return;
+        const tops = Object.values(calendarShifts).flat().map((shift) => shift.position?.top ?? 0);
+        if (!tops.length) return;
+        node.scrollTop = Math.max(0, Math.min(...tops) - 8);
+    }, [calendarShifts]);
 
     const hours = Array.from({ length: 24 }, (_, i) => i);
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -521,10 +530,10 @@ export const WeeklyTimeGridView: React.FC<WeeklyTimeGridViewProps> = ({
                 </div>
             </div>
 
-            <div className="flex-1 overflow-auto relative bg-card">
+            <div ref={gridScrollerRef} className="flex-1 overflow-auto relative bg-card">
                 <div className="flex min-w-full">
                     <div className="w-20 flex-shrink-0 bg-gray-50 dark:bg-slate-800/50 border-r border-gray-100 dark:border-slate-800 sticky left-0 z-30">
-                        <div className="h-14 border-b border-gray-100 dark:border-slate-800 flex items-center justify-center">
+                        <div className="h-14 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-30 bg-gray-50 dark:bg-slate-800 flex items-center justify-center">
                             <Clock className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                         </div>
                         {hours.map((hour) => {

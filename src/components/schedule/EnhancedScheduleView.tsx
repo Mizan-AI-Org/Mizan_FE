@@ -1,5 +1,6 @@
 import { Loader2, Download, FileSpreadsheet, FileText, CalendarDays, Table2, List } from "lucide-react";
 import { WeeklyTimeGridView } from "./WeeklyTimeGridView";
+import { RotaWeekView } from "./RotaViews";
 import { StaffScheduleListView } from "./StaffScheduleListView";
 import { StaffTimesheetView } from "./StaffTimesheetView";
 import ShiftModal from "@/components/ShiftModal";
@@ -75,7 +76,7 @@ const EnhancedScheduleView: React.FC = () => {
   const { t } = useLanguage();
   const canEditShifts = hasRole?.([ 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'OWNER' ]) ?? false;
 
-  const [currentView, setCurrentView] = useState<"week" | "timesheet" | "list">("week");
+  const [currentView, setCurrentView] = useState<"week" | "shifts" | "timesheet" | "list">("week");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [currentShift, setCurrentShift] = useState<Shift | null>(null);
@@ -138,6 +139,9 @@ const EnhancedScheduleView: React.FC = () => {
           first_name: firstName,
           last_name: lastName,
           role: s.role as string | undefined,
+          tags: Array.isArray((s.profile as { tags?: string[] } | undefined)?.tags)
+            ? (s.profile as { tags: string[] }).tags
+            : [],
         } satisfies StaffMember;
       });
     },
@@ -231,6 +235,7 @@ const EnhancedScheduleView: React.FC = () => {
         location_data: shift.location_data ?? undefined,
         task_templates: shift.task_templates ?? [],
         task_templates_details: shift.task_templates_details,
+        staff_templates: shift.staff_templates ?? {},
         tasks: (shift.tasks ?? []).map((t: { id?: string; title: string; priority?: string }) => ({
           id: t.id,
           title: t.title,
@@ -337,6 +342,7 @@ const EnhancedScheduleView: React.FC = () => {
             staff_members: staffIds,
             title,
             task_templates: (shift as Shift).task_templates || [],
+            staff_templates: (shift as Shift).staff_templates || {},
             tasks: tasksPayload,
             color: shift.color || getStaffColor(staffIds[0]),
           }),
@@ -345,11 +351,11 @@ const EnhancedScheduleView: React.FC = () => {
         if (!createRes.ok) {
           const msg = createJson.detail
             || (Array.isArray(createJson.staff) ? createJson.staff.join(" ") : null)
-            || "Failed to create recurring shifts";
+            || t("schedule.recurring_failed");
           throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
         }
         const created = (createJson as { created?: number }).created ?? 0;
-        toast.success(`Created ${created} recurring shift(s)`);
+        toast.success(t("schedule.recurring_created", { count: created }));
         refetchShifts();
         setIsShiftModalOpen(false);
         return;
@@ -376,6 +382,7 @@ const EnhancedScheduleView: React.FC = () => {
         notes: title,
         color: shift.color || getStaffColor(staffIds[0]),
         task_templates: (shift as Shift).task_templates || [],
+        staff_templates: (shift as Shift).staff_templates || {},
         tasks: shift.tasks || [],
       };
 
@@ -386,14 +393,14 @@ const EnhancedScheduleView: React.FC = () => {
       });
       if (!response.ok) {
         const errBody = await response.json().catch(() => ({}));
-        throw new Error((errBody as { detail?: string }).detail || "Failed to save shift");
+        throw new Error((errBody as { detail?: string }).detail || t("schedule.save_failed"));
       }
       toast.success(isUpdate ? t("toasts.shift_updated") : t("toasts.shift_created"));
       refetchShifts();
       setIsShiftModalOpen(false);
     } catch (error) {
       console.error(error);
-      toast.error(error instanceof Error ? error.message : "Failed to save shift(s)");
+      toast.error(error instanceof Error ? error.message : t("schedule.save_failed"));
     }
   };
 
@@ -424,16 +431,19 @@ const EnhancedScheduleView: React.FC = () => {
     <div className="space-y-4">
       <Tabs
         value={currentView}
-        onValueChange={(v) => setCurrentView(v as "week" | "timesheet" | "list")}
+        onValueChange={(v) => setCurrentView(v as "week" | "shifts" | "timesheet" | "list")}
         className="w-full"
       >
-        <TabsList className="grid h-auto w-full grid-cols-1 gap-1.5 rounded-xl border border-border/60 bg-muted/40 p-1.5 sm:grid-cols-3 sm:gap-2">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-xl border border-border/60 bg-muted/40 p-1.5 sm:grid-cols-4 sm:gap-2">
           <TabsTrigger
             value="week"
             className={cn(HUB_TABS_TRIGGER, "w-full justify-center gap-2 py-3 text-sm font-semibold sm:text-[15px]")}
           >
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
-            {t("schedule.weekly_grid_view")}
+            {t("schedule.calendar_view")}
+          </TabsTrigger>
+          <TabsTrigger value="shifts" className={cn(HUB_TABS_TRIGGER, "w-full justify-center gap-2 py-3 text-sm font-semibold sm:text-[15px]")}>
+            {t("nav.employees.shifts")}
           </TabsTrigger>
           <TabsTrigger
             value="timesheet"
@@ -463,6 +473,9 @@ const EnhancedScheduleView: React.FC = () => {
             onCreateShift={openCreateShift}
             isLoading={isLoading}
           />
+        )}
+        {currentView === "shifts" && (
+          <RotaWeekView shifts={shifts} currentDate={currentDate} onCreateShift={openCreateShift} />
         )}
         {currentView === "timesheet" && (
           <StaffTimesheetView

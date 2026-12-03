@@ -5,6 +5,17 @@ function slotKey(shift: Shift): string {
   return `${shift.date}|${shift.start}|${shift.end}|${title}`;
 }
 
+function staffTemplatesOf(shift: Shift): Record<string, string[]> {
+  if (shift.staff_templates && Object.keys(shift.staff_templates).length) {
+    return { ...shift.staff_templates };
+  }
+  const members = (shift.staff_members?.length ? shift.staff_members : [shift.staffId])
+    .map(String)
+    .filter(Boolean);
+  const shared = [...(shift.task_templates ?? [])];
+  return Object.fromEntries(members.map((id) => [id, [...shared]]));
+}
+
 /** One list/grid card per logical shift when create/update made multiple AssignedShift rows. */
 export function mergeTeamShifts(rows: Shift[]): Shift[] {
   const byKey = new Map<string, Shift>();
@@ -16,6 +27,7 @@ export function mergeTeamShifts(rows: Shift[]): Shift[] {
       byKey.set(key, {
         ...shift,
         group_shift_ids: [shift.id],
+        staff_templates: staffTemplatesOf(shift),
       });
       continue;
     }
@@ -52,6 +64,7 @@ export function mergeTeamShifts(rows: Shift[]): Shift[] {
       group_shift_ids: [...new Set([...(previous.group_shift_ids ?? [previous.id]), shift.id])],
       task_templates: templateIds,
       task_templates_details: [...detailsById.values()],
+      staff_templates: { ...staffTemplatesOf(previous), ...staffTemplatesOf(shift) },
       tasks: (previous.tasks?.length ? previous.tasks : shift.tasks) ?? [],
     });
   }
