@@ -55,6 +55,9 @@ Thumbs.db
 # Optional local storybook / story dumps
 storybook-static/
 
+# Local git worktrees / audit sandboxes
+.wt/
+
 # Keys and certificates never belong in git
 *.pem
 *.key
