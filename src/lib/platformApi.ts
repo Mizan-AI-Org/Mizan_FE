@@ -519,8 +519,9 @@ export const platformApi = {
       trial_claims_removed?: number;
       files_removed?: number;
       blocked?: string[];
-    }>(`/tenants/${id}/`, {
-      method: "DELETE",
+      leftover_rows?: Record<string, number>;
+    }>(`/tenants/${id}/purge/`, {
+      method: "POST",
       body: JSON.stringify(body),
     }),
   createTenant: (body: Record<string, unknown>) =>
