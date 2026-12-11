@@ -195,7 +195,11 @@ export const DASHBOARD_WIDGET_IDS = [
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
 
 /** Hidden from dashboard grid and customize picker (legacy cards only). */
-export const RETIRED_DASHBOARD_WIDGET_IDS = [] as const satisfies readonly DashboardWidgetId[];
+export const RETIRED_DASHBOARD_WIDGET_IDS = [
+  "team_travel",
+  "team_medical_service",
+  "staff_messages",
+] as const satisfies readonly DashboardWidgetId[];
 
 export function stripRetiredDashboardWidgets(order: DashboardWidgetSlotId[]): DashboardWidgetSlotId[] {
   const retired = new Set<string>(RETIRED_DASHBOARD_WIDGET_IDS);
@@ -345,17 +349,13 @@ export function getWidgetCategory(id: DashboardWidgetId): DashboardWidgetCategor
 export const DEFAULT_DASHBOARD_WIDGET_ORDER: DashboardWidgetId[] = [
   "staff_daily_progress",
   "urgent_top",
+  "incidents",
   "human_resources",
   "finance",
   "maintenance",
   "operations_tasks",
   "purchase_orders",
   "miscellaneous",
-  // Admin → Staff WhatsApp composer + delivery / read receipts feed.
-  // Goes high in the default order because it's a verb-y "I want to
-  // do something now" widget, sitting next to the inbox lanes that
-  // surface the work to communicate about.
-  "staff_messages",
   "meetings_reminders",
   "insights",
   "tasks_demands",
@@ -6338,7 +6338,11 @@ export function CustomWidgetTasksCard({
                           if (!raw) return null;
                           const line = localizeAiSummaryLine(raw, t).trim();
                           const prefix = t("dashboard.category_tasks.ai_part_of_project").trim();
-                          const rest = line.replace(new RegExp(`^${prefix}\\s*`, "i"), "").trim();
+                          const rest = (
+                            prefix && line.toLowerCase().startsWith(prefix.toLowerCase())
+                              ? line.slice(prefix.length)
+                              : line
+                          ).trim();
                           if (!rest || rest.toLowerCase() === def.title.trim().toLowerCase()) return null;
                           return (
                             <div className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-emerald-600 dark:text-emerald-400">

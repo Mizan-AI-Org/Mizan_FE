@@ -26,7 +26,6 @@ export type FirstRunState = {
   team_invited: boolean;
   schedule_created: boolean;
   work_zone_set: boolean;
-  pos_connected: boolean;
 };
 
 /** The setup steps: the four from the API, plus "areas nobody owns" when the owners map has gaps. */
@@ -41,7 +40,6 @@ export function checklistItems(state: FirstRunState, ownerGaps = 0): Item[] {
     { key: "team_invited", route: "/dashboard/staff-app", done: state.team_invited },
     { key: "schedule_created", route: "/dashboard/scheduling", done: state.schedule_created },
     { key: "work_zone_set", route: "/dashboard/settings?tab=location", done: state.work_zone_set },
-    { key: "pos_connected", route: "/dashboard/settings?tab=pos", done: state.pos_connected },
   ];
   // Only once there is a team to hand areas to; a business where managers do everything just hides the banner.
   if (state.team_invited && ownerGaps > 0) items.push({ key: "owners_set", route: OWNERS_ROUTE, done: false });
