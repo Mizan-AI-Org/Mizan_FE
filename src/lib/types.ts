@@ -105,7 +105,10 @@ export interface ModulePricing {
 
 export interface ModuleCatalogResponse {
     modules: ModuleCatalogEntry[];
+    /** Modules badged “Recommended” for this sector (Use recommended adds these). */
     recommended: ModuleKey[];
+    /** Pre-selected at signup / onboarding: core + sector essentials only. */
+    defaultEnabled?: ModuleKey[];
     pricing: ModulePricing;
 }
 
