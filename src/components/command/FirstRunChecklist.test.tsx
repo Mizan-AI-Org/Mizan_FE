@@ -16,15 +16,14 @@ const wrap = (node: React.ReactNode) =>
   );
 
 describe("FirstRunChecklist", () => {
-  const none = { team_invited: false, schedule_created: false, work_zone_set: false, pos_connected: false };
+  const none = { team_invited: false, schedule_created: false, work_zone_set: false };
   afterEach(() => window.localStorage.clear());
 
-  it("keeps the four first-run steps in order", () => {
+  it("keeps the first-run steps in order", () => {
     expect(checklistItems(none).map((i) => i.key)).toEqual([
       "team_invited",
       "schedule_created",
       "work_zone_set",
-      "pos_connected",
     ]);
   });
 
@@ -33,19 +32,18 @@ describe("FirstRunChecklist", () => {
     expect(screen.getByText("firstrun.team_invited")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /_cta$/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: /firstrun\.all_steps/ }));
-    // the popover lists every open step with its own action
-    expect(screen.getAllByRole("button", { name: /_cta$/ }).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByRole("button", { name: /_cta$/ }).length).toBeGreaterThanOrEqual(3);
   });
 
   it("shows nothing once everything is set up", () => {
     const { container } = wrap(
-      <FirstRunChecklistCard state={{ team_invited: true, schedule_created: true, work_zone_set: true, pos_connected: true }} />,
+      <FirstRunChecklistCard state={{ team_invited: true, schedule_created: true, work_zone_set: true }} />,
     );
     expect(container).toBeEmptyDOMElement();
   });
 
   it("points at the work zone when that is the only step left", () => {
-    wrap(<FirstRunChecklistCard state={{ ...none, team_invited: true, schedule_created: true, pos_connected: true }} />);
+    wrap(<FirstRunChecklistCard state={{ ...none, team_invited: true, schedule_created: true }} />);
     expect(screen.getByText("firstrun.work_zone_set")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "firstrun.work_zone_set_cta" })).toBeInTheDocument();
   });
@@ -57,8 +55,8 @@ describe("FirstRunChecklist", () => {
     expect(Number(window.localStorage.getItem("mizan_setup_hidden_until"))).toBeGreaterThan(Date.now());
   });
   it("adds an 'areas nobody owns' step only when there is a team and gaps", () => {
-    const done = { team_invited: true, schedule_created: true, work_zone_set: true, pos_connected: true };
-    expect(checklistItems(done, 0)).toHaveLength(4);
+    const done = { team_invited: true, schedule_created: true, work_zone_set: true };
+    expect(checklistItems(done, 0)).toHaveLength(3);
     expect(checklistItems({ ...done, team_invited: false }, 5).map((i) => i.key)).not.toContain("owners_set");
     const withGaps = checklistItems(done, 5);
     expect(withGaps.at(-1)).toEqual({ key: "owners_set", route: OWNERS_ROUTE, done: false });
@@ -68,7 +66,7 @@ describe("FirstRunChecklist", () => {
   it("shows the owners step as the next one when it is all that is left", () => {
     wrap(
       <FirstRunChecklistCard
-        state={{ team_invited: true, schedule_created: true, work_zone_set: true, pos_connected: true }}
+        state={{ team_invited: true, schedule_created: true, work_zone_set: true }}
         ownerGaps={3}
       />,
     );
