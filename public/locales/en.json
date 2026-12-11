@@ -7430,5 +7430,17 @@
   "announcements.daily.clear": "Remove",
   "announcements.daily.saved": "Today's announcement saved",
   "announcements.daily.cleared": "Today's announcement removed",
-  "announcements.daily.error": "Could not save the announcement"
+  "announcements.daily.error": "Could not save the announcement",
+  "planning_rules.title": "Planning rules",
+  "planning_rules.subtitle": "Staffing rules your weekly planning is checked against. They only warn you, nothing is blocked.",
+  "planning_rules.add_label": "Add a rule",
+  "planning_rules.placeholder": "At least 2 waiters on every shift",
+  "planning_rules.add": "Add",
+  "planning_rules.hint": "Say it in your own words: “at least 2 waiters on every shift” or “nobody works more than 5 days a week”.",
+  "planning_rules.active": "Rule active",
+  "planning_rules.delete": "Delete rule",
+  "planning_rules.empty": "No rules yet.",
+  "planning_rules.saved": "Rule saved",
+  "planning_rules.error": "Could not save the rule",
+  "planning_rules.banner_title": "This week's planning breaks your rules"
 }

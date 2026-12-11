@@ -353,7 +353,9 @@ const AssignedShiftModal: React.FC<AssignedShiftModalProps> = ({ isOpen, onClose
                     const msg = errBody?.detail ?? errBody?.message ?? res.statusText;
                     throw new Error(typeof msg === 'string' ? msg : JSON.stringify(errBody ?? await res.text()));
                 }
-                results.push(await res.json());
+                const saved = await res.json();
+                if (saved?.warning) toast({ title: saved.warning });
+                results.push(saved);
             }
             return results;
         },

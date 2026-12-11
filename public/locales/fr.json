@@ -7430,5 +7430,17 @@
   "announcements.daily.clear": "Retirer",
   "announcements.daily.saved": "Annonce du jour enregistrée",
   "announcements.daily.cleared": "Annonce du jour retirée",
-  "announcements.daily.error": "Impossible d'enregistrer l'annonce"
+  "announcements.daily.error": "Impossible d'enregistrer l'annonce",
+  "planning_rules.title": "Règles du planning",
+  "planning_rules.subtitle": "Les règles de présence que ton planning hebdomadaire doit respecter. Elles préviennent seulement, rien n'est bloqué.",
+  "planning_rules.add_label": "Ajouter une règle",
+  "planning_rules.placeholder": "Au moins 2 serveurs sur chaque service",
+  "planning_rules.add": "Ajouter",
+  "planning_rules.hint": "Dis-le avec tes mots : « au moins 2 serveurs par service » ou « personne ne travaille plus de 5 jours par semaine ».",
+  "planning_rules.active": "Règle active",
+  "planning_rules.delete": "Supprimer la règle",
+  "planning_rules.empty": "Aucune règle pour l'instant.",
+  "planning_rules.saved": "Règle enregistrée",
+  "planning_rules.error": "Impossible d'enregistrer la règle",
+  "planning_rules.banner_title": "Le planning de cette semaine enfreint tes règles"
 }

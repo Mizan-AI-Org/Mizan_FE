@@ -486,6 +486,27 @@ export type OverdueTask = {
 export type OverdueTasksResponse = { count: number; results: OverdueTask[] };
 export type OverdueScope = "mine" | "all";
 export type DailyAnnouncement = { text: string; date: string | null };
+export type PlanningRule = {
+  id: string;
+  kind: "min_staff" | "max_days";
+  scope: "role" | "all" | "person";
+  role: string;
+  staffId: string | null;
+  count: number;
+  text: string;
+  active: boolean;
+  summary: string;
+};
+
+export type PlanningRuleInput = {
+  text?: string;
+  kind?: "min_staff" | "max_days";
+  count?: number;
+  role?: string;
+  scope?: "role" | "all" | "person";
+  active?: boolean;
+};
+
 export type EscalationFilter = {
   minUnresolvedHours: number;
   urgentOnly: boolean;
@@ -1168,6 +1189,22 @@ export class BackendService {
 
   async saveEscalationFilter(body: EscalationFilter): Promise<EscalationFilter> {
     return this.fetchWithError("/accounts/escalation-filter/", { method: "PUT", body: JSON.stringify(body) });
+  }
+
+  async listPlanningRules(): Promise<PlanningRule[]> {
+    const d = await this.fetchWithError("/scheduling/planning-rules/");
+    return Array.isArray(d?.rules) ? d.rules : [];
+  }
+
+  async savePlanningRule(body: PlanningRuleInput, id?: string): Promise<PlanningRule> {
+    return this.fetchWithError(`/scheduling/planning-rules/${id ? `${id}/` : ""}`, {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async deletePlanningRule(id: string): Promise<void> {
+    await this.fetchWithError(`/scheduling/planning-rules/${id}/`, { method: "DELETE" });
   }
 
   async getResponsibilityTree(): Promise<ResponsibilityTreeResponse> {
