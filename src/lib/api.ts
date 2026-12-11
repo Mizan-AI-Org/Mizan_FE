@@ -485,6 +485,7 @@ export type OverdueTask = {
 };
 export type OverdueTasksResponse = { count: number; results: OverdueTask[] };
 export type OverdueScope = "mine" | "all";
+export type DailyAnnouncement = { text: string; date: string | null };
 export type EscalationFilter = {
   minUnresolvedHours: number;
   urgentOnly: boolean;
@@ -1139,6 +1140,19 @@ export class BackendService {
       method: "POST",
       body: JSON.stringify({}),
     });
+  }
+
+  async getDailyAnnouncement(): Promise<DailyAnnouncement> {
+    const d = await this.fetchWithError("/notifications/announcements/daily/");
+    return { text: String(d?.text ?? ""), date: d?.date ?? null };
+  }
+
+  async saveDailyAnnouncement(text: string): Promise<DailyAnnouncement> {
+    const d = await this.fetchWithError("/notifications/announcements/daily/", {
+      method: "PUT",
+      body: JSON.stringify({ text }),
+    });
+    return { text: String(d?.text ?? ""), date: d?.date ?? null };
   }
 
   async getEscalationFilter(): Promise<EscalationFilter> {

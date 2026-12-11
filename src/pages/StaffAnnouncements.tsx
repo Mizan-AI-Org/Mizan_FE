@@ -28,6 +28,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ListSkeleton } from "@/components/skeletons";
 import { formatPattern } from "@/lib/localeTag";
+import { DailyAnnouncementCard } from "@/components/dashboard/DailyAnnouncementCard";
 
 interface AnnouncementFormData {
   title: string;
@@ -302,6 +303,8 @@ const StaffAnnouncements: React.FC = () => {
           </div>
         )}
       </div>
+
+      {canCompose && <DailyAnnouncementCard />}
 
       <Card>
         <CardHeader></CardHeader>

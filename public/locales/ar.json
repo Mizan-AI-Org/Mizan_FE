@@ -7422,5 +7422,13 @@
   "escalation_filter.sites": "المواقع",
   "escalation_filter.save": "حفظ المرشّح",
   "escalation_filter.saved": "تم حفظ مرشّح التصعيد.",
-  "escalation_filter.error": "تعذّر حفظ المرشّح."
+  "escalation_filter.error": "تعذّر حفظ المرشّح.",
+  "announcements.daily.title": "إعلان اليوم",
+  "announcements.daily.hint": "رسالة قصيرة يقراها كل واحد من الفريق اليوم فالبريف ديال الصباح على واتساب.",
+  "announcements.daily.placeholder": "مثلا: مفتش الصحة كيجي على 11. التوصيل على 14:00.",
+  "announcements.daily.save": "حفظ",
+  "announcements.daily.clear": "إزالة",
+  "announcements.daily.saved": "تحفظ إعلان اليوم",
+  "announcements.daily.cleared": "تحيّد إعلان اليوم",
+  "announcements.daily.error": "ما قدرناش نحفظو الإعلان"
 }
