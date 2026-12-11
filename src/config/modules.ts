@@ -186,3 +186,20 @@ export function moduleForPath(pathname: string): ModuleKey | null {
   }
   return best?.key ?? null;
 }
+
+/**
+ * Which modules the onboarding Modules step shows pre-selected. Sector defaults are only a starting point
+ * for a tenant that never chose modules; anyone who chose (or already finished the step) sees what they have,
+ * so Continue can never silently replace their modules.
+ */
+export function resolveOnboardingModules(opts: {
+    selected: ModuleKey[] | undefined;
+    chosenAt: string | null | undefined;
+    alreadyDone: boolean;
+    defaults: ModuleKey[];
+}): ModuleKey[] {
+    const { selected, chosenAt, alreadyDone, defaults } = opts;
+    if (!selected?.length) return defaults;
+    if (!chosenAt && !alreadyDone && isLegacyFullModuleSelection(selected)) return defaults;
+    return selected;
+}

@@ -6338,7 +6338,11 @@ export function CustomWidgetTasksCard({
                           if (!raw) return null;
                           const line = localizeAiSummaryLine(raw, t).trim();
                           const prefix = t("dashboard.category_tasks.ai_part_of_project").trim();
-                          const rest = line.replace(new RegExp(`^${prefix}\\s*`, "i"), "").trim();
+                          const rest = (
+                            prefix && line.toLowerCase().startsWith(prefix.toLowerCase())
+                              ? line.slice(prefix.length)
+                              : line
+                          ).trim();
                           if (!rest || rest.toLowerCase() === def.title.trim().toLowerCase()) return null;
                           return (
                             <div className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-emerald-600 dark:text-emerald-400">

@@ -33,7 +33,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import {
-    ArrowLeft,
     ArrowRight,
     Building2,
     CheckCircle2,
@@ -44,7 +43,6 @@ import {
     Loader2,
     LucideIcon,
     PartyPopper,
-    ShieldCheck,
     Sparkles,
     Upload,
     UserCog,
@@ -84,7 +82,7 @@ import { ModulePicker } from "@/components/onboarding/ModulePicker";
 import { SectorPicker } from "@/components/onboarding/SectorPicker";
 import {
     defaultEnabledModules,
-    isLegacyFullModuleSelection,
+    resolveOnboardingModules,
     optionalOnly,
     withDependencies,
 } from "@/config/modules";
@@ -139,7 +137,7 @@ function nextWizardStep(status: OnboardingStatus): WizardStep {
     return "done";
 }
 
-function resumeWizardStep(status: OnboardingStatus): WizardStep {
+export function resumeWizardStep(status: OnboardingStatus): WizardStep {
     const raw = status.next_step;
     const legacy = new Set([
         "preferences",
@@ -172,6 +170,7 @@ interface OnboardingStatus {
     playbooks?: PlaybookPreviewRow[];
     suggested_widgets?: string[];
     config: {
+        modules_chosen_at?: string | null;
         widget_role_visibility: Record<string, string[]>;
         category_owners: Record<string, string | string[]>;
         google_calendar: {
@@ -181,19 +180,6 @@ interface OnboardingStatus {
         };
     };
 }
-
-/** Roles the wizard lets you grant widget visibility to. Keep short. */
-const ROLE_CHOICES: { id: string; labelKey: string }[] = [
-    { id: "SUPER_ADMIN", labelKey: "onboarding.roles.super_admin" },
-    { id: "OWNER", labelKey: "onboarding.roles.owner" },
-    { id: "ADMIN", labelKey: "onboarding.roles.admin" },
-    { id: "MANAGER", labelKey: "onboarding.roles.manager" },
-    { id: "CHEF", labelKey: "onboarding.roles.chef" },
-    { id: "WAITER", labelKey: "onboarding.roles.waiter" },
-    { id: "CASHIER", labelKey: "onboarding.roles.cashier" },
-    { id: "ACCOUNTANT", labelKey: "onboarding.roles.accountant" },
-    { id: "STAFF", labelKey: "onboarding.roles.staff" },
-];
 
 const authHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem("access_token") || ""}`,
@@ -718,10 +704,8 @@ const OnboardingWizard: React.FC = () => {
                                 goNext();
                             }}
                             onSkip={async () => {
+                                // Skip only marks the step done: it must never touch the tenant's modules (= pricing).
                                 try {
-                                    const vertical = parseBusinessVertical(status.business_vertical);
-                                    await api.updateTenantModules(defaultEnabledModules(vertical));
-                                    await queryClient.invalidateQueries({ queryKey: ["tenant-modules"] });
                                     await markStepComplete("modules");
                                     await refreshStatus();
                                     goNext();
@@ -879,7 +863,10 @@ const OnboardingWizard: React.FC = () => {
         });
         if (!res.ok) throw new Error(t("onboarding.err.save_widgets"));
         await markStepComplete("widgets");
-        await saveWidgetVisibility(defaultWidgetVisibility());
+        // Defaults only when nothing was configured yet: never overwrite visibility the owner already set.
+        if (Object.keys(status?.config?.widget_role_visibility || {}).length === 0) {
+            await saveWidgetVisibility(defaultWidgetVisibility());
+        }
         await markStepComplete("widget_permissions");
     }
 
@@ -1244,7 +1231,7 @@ const IndustryStep: React.FC<{
 /*  Step: Modules                                                              */
 /* -------------------------------------------------------------------------- */
 
-const ModulesStep: React.FC<{
+export const ModulesStep: React.FC<{
     status: OnboardingStatus;
     alreadyDone: boolean;
     onSaved: () => Promise<void> | void;
@@ -1281,21 +1268,18 @@ const ModulesStep: React.FC<{
                     ? catalog.defaultEnabled
                     : defaultEnabledModules(vertical);
             const defaultOptional = optionalOnly(withDependencies(defaultFull));
-            const selected = current?.selected;
-            if (selected?.length) {
-                if (!alreadyDone && isLegacyFullModuleSelection(selected)) {
-                    setModules(defaultOptional);
-                } else {
-                    setModules(optionalOnly(withDependencies(selected)));
-                }
-            } else {
-                setModules(defaultOptional);
-            }
+            const resolved = resolveOnboardingModules({
+                selected: current?.selected,
+                chosenAt: current?.modulesChosenAt ?? status.config?.modules_chosen_at,
+                alreadyDone,
+                defaults: defaultOptional,
+            });
+            setModules(resolved === defaultOptional ? defaultOptional : optionalOnly(withDependencies(resolved)));
         });
         return () => {
             cancelled = true;
         };
-    }, [vertical, alreadyDone]);
+    }, [vertical, alreadyDone, status.config?.modules_chosen_at]);
 
     const save = async () => {
         setSaving(true);
@@ -1816,152 +1800,6 @@ function widgetFallback(id: DashboardWidgetId): string {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Step 3: Widget permissions                                                 */
-/* -------------------------------------------------------------------------- */
-
-const PermissionsStep: React.FC<{
-    status: OnboardingStatus;
-    onSaved: (visibility: Record<string, string[]>) => Promise<void> | void;
-}> = ({ status, onSaved }) => {
-    const { t } = useTranslation();
-    const [visibility, setVisibility] = useState<Record<string, string[]>>(() => {
-        const seeded: Record<string, string[]> = {};
-        // Default every widget to OWNER/ADMIN/MANAGER as a sane starting point.
-        DASHBOARD_WIDGET_IDS.forEach((id) => {
-            seeded[id] = status.config.widget_role_visibility[id] || [
-                "SUPER_ADMIN",
-                "OWNER",
-                "ADMIN",
-                "MANAGER",
-            ];
-        });
-        return seeded;
-    });
-    const [saving, setSaving] = useState(false);
-
-    const toggleRole = (widgetId: string, role: string) => {
-        setVisibility((prev) => {
-            const cur = prev[widgetId] || [];
-            const next = cur.includes(role)
-                ? cur.filter((r) => r !== role)
-                : [...cur, role];
-            return { ...prev, [widgetId]: next };
-        });
-    };
-
-    const save = async () => {
-        setSaving(true);
-        try {
-            await onSaved(visibility);
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Save failed.");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const skipWithCurrentVisibility = async () => {
-        setSaving(true);
-        try {
-            await onSaved(visibility);
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Save failed.");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    return (
-        <StepShell
-            icon={<ShieldCheck className="h-6 w-6" />}
-            title={t("onboarding.perms.title", "Who can see each widget?")}
-            subtitle={t(
-                "onboarding.perms.subtitle",
-                "Choose which roles have access to each card. You can change this anytime in Settings → Permissions.",
-            )}
-            alreadyDoneBadge={status.steps.widget_permissions}
-        >
-            <div className="space-y-2.5 flex-1 min-h-0 overflow-y-auto pr-1">
-                {DASHBOARD_WIDGET_IDS.map((id) => {
-                    const Icon = WIDGET_ADD_ICONS[id];
-                    const roles = visibility[id] || [];
-                    return (
-                        <Card key={id} className="overflow-visible">
-                            <CardContent className="py-3 px-4 flex items-center gap-3 flex-wrap">
-                                <div className="h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 shrink-0">
-                                    <Icon className="h-4 w-4" />
-                                </div>
-                                <div className="min-w-[120px] flex-1">
-                                    <div className="text-sm font-medium">
-                                        {t(`dashboard.${id}.title`, widgetFallback(id))}
-                                    </div>
-                                    <div className="text-[11px] text-muted-foreground">
-                                        {roles.length === 0
-                                            ? t("onboarding.perms.no_roles", "No one has access")
-                                            : t("onboarding.perms.role_count", {
-                                                defaultValue: "{{count}} role(s)",
-                                                count: roles.length,
-                                            })}
-                                    </div>
-                                </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {ROLE_CHOICES.map((r) => {
-                                        const on = roles.includes(r.id);
-                                        return (
-                                            <button
-                                                type="button"
-                                                key={r.id}
-                                                onClick={() => toggleRole(id, r.id)}
-                                                className={cn(
-                                                    "text-[11px] px-2 py-0.5 rounded-full border transition",
-                                                    on
-                                                        ? "bg-emerald-500 text-white border-emerald-500"
-                                                        : "bg-card text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400",
-                                                )}
-                                            >
-                                                {t(r.labelKey, r.id)}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    );
-                })}
-            </div>
-
-            <StepActions onSkip={skipWithCurrentVisibility} skipDisabled={saving}>
-                <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                        const everyone: Record<string, string[]> = {};
-                        DASHBOARD_WIDGET_IDS.forEach((id) => {
-                            everyone[id] = ROLE_CHOICES.map((r) => r.id);
-                        });
-                        setVisibility(everyone);
-                    }}
-                >
-                    {t("onboarding.perms.all_everyone", "Let everyone see everything")}
-                </Button>
-                <Button
-                    onClick={save}
-                    disabled={saving}
-                    className="gap-2 bg-emerald-500 hover:bg-emerald-600"
-                >
-                    {saving ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                        <ArrowRight className="h-4 w-4" />
-                    )}
-                    {t("onboarding.continue", "Continue")}
-                </Button>
-            </StepActions>
-        </StepShell>
-    );
-};
-
-/* -------------------------------------------------------------------------- */
 /*  Step 4: Category / department owners                                       */
 /* -------------------------------------------------------------------------- */
 
@@ -2030,117 +1868,6 @@ const OwnersStep: React.FC<{
                         <ArrowRight className="h-4 w-4" />
                     )}
                     {t("onboarding.continue", "Continue")}
-                </Button>
-            </StepActions>
-        </StepShell>
-    );
-};
-
-/* -------------------------------------------------------------------------- */
-/*  Step 5: Google Calendar                                                    */
-/* -------------------------------------------------------------------------- */
-
-const GoogleCalendarStep: React.FC<{
-    status: OnboardingStatus;
-    onComplete: () => Promise<void> | void;
-    onSkip: () => Promise<void> | void;
-}> = ({ status, onComplete, onSkip }) => {
-    const { t } = useTranslation();
-    const [connecting, setConnecting] = useState(false);
-    const [skipping, setSkipping] = useState(false);
-    const [serverNote, setServerNote] = useState<string | null>(null);
-
-    const connect = async () => {
-        setConnecting(true);
-        setServerNote(null);
-        try {
-            const res = await fetch(`${API_BASE}/integrations/google-calendar/`, {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify({ action: "connect" }),
-            });
-            const body = await res.json().catch(() => ({}));
-            if (res.status === 501) {
-                setServerNote(
-                    body.detail ||
-                    t(
-                        "onboarding.gcal.not_configured",
-                        "Google Calendar isn't enabled on this server yet.",
-                    ),
-                );
-                return;
-            }
-            if (!res.ok) {
-                throw new Error(body.detail || "Could not start connect.");
-            }
-            if (body.redirect_url) {
-                window.location.href = body.redirect_url;
-                return;
-            }
-            await onComplete();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Connect failed.");
-        } finally {
-            setConnecting(false);
-        }
-    };
-
-    const skip = async () => {
-        setSkipping(true);
-        try {
-            await onSkip();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Skip failed.");
-        } finally {
-            setSkipping(false);
-        }
-    };
-
-    return (
-        <StepShell
-            icon={<CalendarPlus className="h-6 w-6" />}
-            title={t("onboarding.gcal.title", "Connect Google Calendar")}
-            subtitle={t(
-                "onboarding.gcal.subtitle",
-                "Optional. Sync shifts and reservations both ways - or skip and add it later.",
-            )}
-            alreadyDoneBadge={status.steps.google_calendar}
-            optional
-        >
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-6 bg-card text-center space-y-4">
-                <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 text-white shadow-md">
-                    <CalendarPlus className="h-7 w-7" />
-                </div>
-                <div className="space-y-1">
-                    <div className="font-medium">
-                        {t("onboarding.gcal.card_title", "Two-way sync, whenever you want it")}
-                    </div>
-                    <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                        {t(
-                            "onboarding.gcal.card_desc",
-                            "Shifts show up on your Google Calendar, meetings flow into Mizan. You can enable this later from Settings.",
-                        )}
-                    </p>
-                </div>
-                {serverNote && (
-                    <div className="mx-auto max-w-md rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-200">
-                        {serverNote}
-                    </div>
-                )}
-            </div>
-
-            <StepActions onSkip={() => void skip()} skipDisabled={skipping || connecting}>
-                <Button
-                    onClick={connect}
-                    disabled={connecting || skipping}
-                    className="gap-2 bg-blue-500 hover:bg-blue-600"
-                >
-                    {connecting ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                        <CalendarPlus className="h-4 w-4" />
-                    )}
-                    {t("onboarding.gcal.connect", "Connect Google Calendar")}
                 </Button>
             </StepActions>
         </StepShell>

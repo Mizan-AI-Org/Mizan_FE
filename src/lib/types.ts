@@ -291,6 +291,8 @@ export interface TenantModulesResponse {
     modules: ModuleCatalogEntry[];
     pricing: ModulePricing;
     canEdit: boolean;
+    /** ISO time the tenant first chose (or defaulted) its modules; null for legacy tenants that never did. */
+    modulesChosenAt?: string | null;
 }
 
 export interface UpdateModulesResponse {
