@@ -740,6 +740,11 @@ export function OperationsLiveFeed({ embedded = false }: { embedded?: boolean })
   const { isEnabled: moduleOn } = useModules();
   const incidentsOn = moduleOn("incidents");
   const requestedView = opsViewFromSearch(searchParams.get("view"));
+  // Old `?focus=overdue` links now land on the dedicated overdue page.
+  const redirectToOverdue = !embedded && searchParams.get("focus") === "overdue";
+  React.useEffect(() => {
+    if (redirectToOverdue) navigate("/dashboard/operations/overdue", { replace: true });
+  }, [redirectToOverdue, navigate]);
   // The Incidents tab follows the tenant's incidents module; a stale link falls back to the board.
   const opsView: OpsLiveView = embedded ? "board" : requestedView === "incidents" && !incidentsOn ? "board" : requestedView;
 
@@ -1055,10 +1060,20 @@ export function OperationsLiveFeed({ embedded = false }: { embedded?: boolean })
             </Button>
           </div>
         ) : (
-          <header>
+          <header className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground leading-tight">
               {t("operations_live.title")}
             </h1>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1 border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+              onClick={() => navigate("/dashboard/operations/overdue")}
+            >
+              {t("overdue.open_link")}
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
+            </Button>
           </header>
         )}
 

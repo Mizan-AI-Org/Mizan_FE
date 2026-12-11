@@ -18,6 +18,7 @@ import {
   localizedOpsHealth,
   type CommandDaySheet,
   type CommandSignal,
+  overdueTileCount,
 } from "@/lib/commandCentre";
 import type { DashboardTaskDemandItem, MeetingReminderItem } from "@/lib/types";
 import { MIZAN_ELEVATED_CARD } from "@/lib/mizan-ui";
@@ -154,7 +155,7 @@ export function CommandCentreView({ className }: { className?: string }) {
     peopleWorking: data?.metrics.people_working ?? 0,
     coverageGaps: data?.metrics.coverage_gaps ?? 0,
     tasksOpen: overview.data?.summary?.open ?? data?.metrics.active_work ?? 0,
-    tasksOverdue: overview.data?.summary?.overdue ?? 0,
+    tasksOverdue: overdueTileCount(overview.data?.summary),
     incidents: overview.data?.counts?.incidents ?? data?.metrics.open_incidents ?? 0,
     pendingApprovals: data?.metrics.pending_approvals ?? 0,
     awaitingApproval: overview.data?.summary?.awaiting_approval ?? 0,
@@ -259,8 +260,9 @@ export function CommandCentreView({ className }: { className?: string }) {
         <Kpi
           tone="overdue"
           href={COMMAND_ROUTES.overdue}
-          label={t("command.kpi.overdue", { defaultValue: "Overdue" })}
+          label={t("command.kpi.overdue_to_handle")}
           value={String(counts.tasksOverdue)}
+          alert={counts.tasksOverdue > 0}
         />
       </section>
 
@@ -632,13 +634,15 @@ const KPI_TONE_STYLES = {
     "border-rose-200/80 bg-gradient-to-br from-rose-50/95 via-white to-red-100/50 hover:border-rose-300/90 dark:border-rose-900/50 dark:from-rose-950/45 dark:via-slate-900 dark:to-red-950/35",
 } as const;
 
-function Kpi({
+export function Kpi({
   href,
   label,
   value,
   detail,
   tone,
+  alert = false,
 }: {
+  alert?: boolean;
   href: string;
   label: string;
   value: string;
@@ -652,10 +656,12 @@ function Kpi({
         MIZAN_ELEVATED_CARD,
         "block px-3 py-2.5 sm:px-3.5 sm:py-3 transition-colors",
         KPI_TONE_STYLES[tone],
+        alert && "border-red-500 bg-red-600 from-red-600 via-red-600 to-red-700 text-white shadow-md ring-2 ring-red-500/30 hover:border-red-600 dark:border-red-500 dark:from-red-700 dark:via-red-700 dark:to-red-800",
       )}
+      data-alert={alert ? "true" : undefined}
     >
-      <div className="text-xs font-medium text-slate-600 dark:text-slate-400">{label}</div>
-      <div className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-50 sm:text-[1.65rem]">
+      <div className={cn("text-xs font-medium text-slate-600 dark:text-slate-400", alert && "text-red-50 dark:text-red-50")}>{label}</div>
+      <div className={cn("mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-50 sm:text-[1.65rem]", alert && "text-white dark:text-white")}>
         {value}
       </div>
       {detail ? <div className="mt-0.5 text-[11px] leading-snug text-slate-600/90 dark:text-slate-400">{detail}</div> : null}

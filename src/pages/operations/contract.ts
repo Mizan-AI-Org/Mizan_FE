@@ -75,7 +75,10 @@ export type OperationsItem = {
 };
 
 export type OperationsOverview = {
-  summary: Record<(typeof OPERATIONS_SUMMARY)[number], number>;
+  summary: Record<(typeof OPERATIONS_SUMMARY)[number], number> & {
+    /** Overdue tasks that escalate to the viewer (direct reports / escalation filter). */
+    overdueMine?: number;
+  };
   counts: Record<string, number>;
   items: OperationsItem[];
   compliance: {

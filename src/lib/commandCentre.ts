@@ -22,9 +22,14 @@ export function normalizeOperationsDeepLink(href: string): string {
   return `/dashboard/operations/live?${next}`;
 }
 
+/** Count shown on the red "To handle" tile: what escalates to me, else the whole overdue count. */
+export function overdueTileCount(summary?: { overdue?: number; overdueMine?: number } | null): number {
+  return Math.max(0, summary?.overdueMine ?? summary?.overdue ?? 0);
+}
+
 export const COMMAND_ROUTES = {
   operations: "/dashboard/operations/live",
-  overdue: "/dashboard/operations/live?focus=overdue",
+  overdue: "/dashboard/operations/overdue",
   compliance: "/dashboard/operations/live?view=compliance",
   incidents: "/dashboard/operations/live?view=incidents",
   performance: "/dashboard/employees/performance",

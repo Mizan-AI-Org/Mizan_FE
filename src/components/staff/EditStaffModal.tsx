@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/use-toast";
 import { useAuth } from '@/hooks/use-auth';
 import { AuthContextType } from '../../contexts/AuthContext.types';
-import { API_BASE } from "@/lib/api";
+import { API_BASE, api } from "@/lib/api";
 import { useLanguage } from "@/hooks/use-language";
 import { useBusinessLocations } from "@/hooks/use-business-locations";
 import { StaffTagSelector } from "@/components/staff/StaffTagChips";
@@ -46,6 +46,8 @@ interface StaffMember {
      * normaliser fold them into a clean set.
      */
     tags?: string[] | null;
+    /** Id (user id) of the manager this person reports to; null when unset. */
+    reports_to?: string | null;
     profile?: {
         tags?: string[] | null;
     } | null;
@@ -76,6 +78,18 @@ const EditStaffModal: React.FC<EditStaffModalProps> = ({ isOpen, onClose, staffM
     const [allowedLocations, setAllowedLocations] = useState<string[]>([]);
     const [managedLocations, setManagedLocations] = useState<string[]>([]);
     const [tags, setTags] = useState<string[]>([]);
+    const [reportsTo, setReportsTo] = useState<string>('');
+    const canSetReportsTo = ['SUPER_ADMIN', 'ADMIN', 'OWNER', 'MANAGER'].includes((user?.role || '').toUpperCase());
+    const { data: staffForReports = [] } = useQuery({
+        queryKey: ['staff-list', 'reports-to'],
+        queryFn: () => api.getStaffList(localStorage.getItem('access_token') || ''),
+        enabled: isOpen && canSetReportsTo,
+        staleTime: 60_000,
+    });
+    const reportsToOptions = staffForReports
+        .filter((s) => ['SUPER_ADMIN', 'ADMIN', 'OWNER', 'MANAGER'].includes((s.role || '').toUpperCase()))
+        .filter((s) => String(s.id) !== String(staffMember?.user.id))
+        .map((s) => ({ id: String(s.id), name: `${s.first_name || ''} ${s.last_name || ''}`.trim() || s.email }));
 
     const { data: locations = [] } = useBusinessLocations();
     const multiLocation = locations.length >= 2;
@@ -101,6 +115,7 @@ const EditStaffModal: React.FC<EditStaffModalProps> = ({ isOpen, onClose, staffM
             // handles both.
             const rawTags = staffMember.tags ?? staffMember.profile?.tags ?? [];
             setTags(normalizeStaffTags(rawTags));
+            setReportsTo(String(staffMember.reports_to ?? (staffMember.user as { reports_to?: string | null }).reports_to ?? ''));
         }
     }, [staffMember]);
 
@@ -172,6 +187,7 @@ const EditStaffModal: React.FC<EditStaffModalProps> = ({ isOpen, onClose, staffM
             // Tags always go in the body so an edit-only-tags flow on
             // a single-location tenant still saves correctly.
             body.profile = { tags };
+            if (canSetReportsTo) body.reports_to = reportsTo || null;
 
             const response = await fetch(
                 `${API_BASE}/staff/profile/${staffMember.user.id}/update/`,
@@ -338,6 +354,29 @@ const EditStaffModal: React.FC<EditStaffModalProps> = ({ isOpen, onClose, staffM
                     <div className="col-span-full border-t pt-4 mt-2">
                         <StaffTagSelector value={tags} onChange={setTags} />
                     </div>
+
+                    {canSetReportsTo && (
+                        <div className="grid grid-cols-4 items-start gap-4">
+                            <Label htmlFor="edit-reports-to" className="text-right pt-2">{t('reports_to.label')}</Label>
+                            <div className="col-span-3 space-y-1">
+                                <Select
+                                    value={reportsTo || '__none__'}
+                                    onValueChange={(v) => setReportsTo(v === '__none__' ? '' : v)}
+                                >
+                                    <SelectTrigger id="edit-reports-to">
+                                        <SelectValue placeholder={t('reports_to.none')} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="__none__">{t('reports_to.none')}</SelectItem>
+                                        {reportsToOptions.map((o) => (
+                                            <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-xs text-muted-foreground">{t('reports_to.hint')}</p>
+                            </div>
+                        </div>
+                    )}
 
                     {multiLocation && (
                         <>

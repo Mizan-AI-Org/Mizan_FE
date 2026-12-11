@@ -33,7 +33,7 @@ describe("operations nav (Cursor's design)", () => {
 describe("command centre tiles", () => {
   it("routes to Live Operations", () => {
     expect(COMMAND_ROUTES.operations).toBe("/dashboard/operations/live");
-    expect(COMMAND_ROUTES.overdue).toBe("/dashboard/operations/live?focus=overdue");
+    expect(COMMAND_ROUTES.overdue).toBe("/dashboard/operations/overdue");
     expect(COMMAND_ROUTES.compliance).toBe("/dashboard/operations/live?view=compliance");
   });
 });
