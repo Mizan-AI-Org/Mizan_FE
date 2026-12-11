@@ -89,6 +89,7 @@ import { cn } from "@/lib/utils";
 
 import { API_BASE, api } from "@/lib/api";
 import { mergeLegacyIncidentAssignees } from "@/lib/categoryOwners";
+import { EscalationFilterCard } from "@/components/settings/EscalationFilterCard";
 import { ResponsibilitySettings } from "@/components/responsibilities/ResponsibilitySettings";
 import { CategoryOwnerPicker } from "@/components/settings/CategoryOwnerPicker";
 import type { StaffPickerRow } from "@/lib/staffPicker";
@@ -1129,6 +1130,8 @@ function Settings() {
               {/* Responsibilities: owners (several per area) + opt-in watchers; saves each change itself. */}
               <ResponsibilitySettings />
             </SettingsSection>
+
+            {!isStaff ? <EscalationFilterCard /> : null}
 
             <SettingsFormActions hint={t("settings.save_hint")}>
               <Button

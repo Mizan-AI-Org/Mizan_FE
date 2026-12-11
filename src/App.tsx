@@ -50,6 +50,7 @@ const AutomationHubPage = React.lazy(() => import("./pages/os/AutomationHubPage"
 const LocationsOverview = React.lazy(
   () => import("./pages/LocationsOverview")
 );
+const OverdueTasksPage = React.lazy(() => import("./pages/OverdueTasksPage"));
 const OperationsLivePage = React.lazy(
   () => import("./pages/OperationsLivePage")
 );
@@ -359,6 +360,7 @@ const App = () => {
                 <Route path="dashboard/operations" element={<DomainLayout domain="operations" />}>
                   <Route index element={<Navigate to="/dashboard/operations/live" replace />} />
                   <Route path="live" element={<OperationsLivePage />} />
+                  <Route path="overdue" element={<OverdueTasksPage />} />
                   <Route path="progress" element={<Navigate to="/dashboard/operations/live" replace />} />
                   <Route path="approvals" element={<ApprovalsPage />} />
                   <Route path="tasks" element={<Navigate to="/dashboard/operations/approvals" replace />} />

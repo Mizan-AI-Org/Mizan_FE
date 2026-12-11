@@ -471,6 +471,28 @@ export type ResponsibilityPerson = {
   active?: boolean;
 };
 
+export type OverdueStaffAnswer = "no" | "no_reply" | "";
+export type OverdueTask = {
+  id: string;
+  title: string;
+  assignee: { id: string; name: string } | null;
+  deadline: string;
+  lateMinutes: number;
+  staffAnswer: OverdueStaffAnswer;
+  priority: "NORMAL" | "MEDIUM" | "URGENT";
+  category: string;
+  branchId: string | null;
+};
+export type OverdueTasksResponse = { count: number; results: OverdueTask[] };
+export type OverdueScope = "mine" | "all";
+export type EscalationFilter = {
+  minUnresolvedHours: number;
+  urgentOnly: boolean;
+  categories: string[];
+  branchIds: string[];
+  active: boolean;
+};
+
 export type ResponsibilityAreaNode = {
   id: string;
   slug: string;
@@ -1087,6 +1109,51 @@ export class BackendService {
       method: "PUT",
       body: JSON.stringify({ owners }),
     });
+  }
+
+  /** Overdue page: tasks past their deadline, most late first. */
+  async getOverdueTasks(scope: OverdueScope = "mine"): Promise<OverdueTasksResponse> {
+    const data = await this.fetchWithError(`/dashboard/overdue/?scope=${scope}`);
+    return {
+      count: Number(data?.count ?? data?.results?.length ?? 0),
+      results: Array.isArray(data?.results) ? data.results : [],
+    };
+  }
+
+  async reassignOverdueTask(taskId: string, staffId: string): Promise<unknown> {
+    return this.fetchWithError(`/dashboard/overdue/${encodeURIComponent(taskId)}/reassign/`, {
+      method: "POST",
+      body: JSON.stringify({ staffId }),
+    });
+  }
+
+  async extendOverdueTask(taskId: string, dueAt: string, dueTime?: string): Promise<unknown> {
+    return this.fetchWithError(`/dashboard/overdue/${encodeURIComponent(taskId)}/extend/`, {
+      method: "POST",
+      body: JSON.stringify(dueTime ? { dueAt, dueTime } : { dueAt }),
+    });
+  }
+
+  async closeOverdueTask(taskId: string): Promise<unknown> {
+    return this.fetchWithError(`/dashboard/overdue/${encodeURIComponent(taskId)}/close/`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+  }
+
+  async getEscalationFilter(): Promise<EscalationFilter> {
+    const d = await this.fetchWithError("/accounts/escalation-filter/");
+    return {
+      minUnresolvedHours: Number(d?.minUnresolvedHours ?? 24),
+      urgentOnly: !!d?.urgentOnly,
+      categories: Array.isArray(d?.categories) ? d.categories : [],
+      branchIds: Array.isArray(d?.branchIds) ? d.branchIds : [],
+      active: !!d?.active,
+    };
+  }
+
+  async saveEscalationFilter(body: EscalationFilter): Promise<EscalationFilter> {
+    return this.fetchWithError("/accounts/escalation-filter/", { method: "PUT", body: JSON.stringify(body) });
   }
 
   async getResponsibilityTree(): Promise<ResponsibilityTreeResponse> {
