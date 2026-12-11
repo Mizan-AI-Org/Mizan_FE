@@ -195,7 +195,11 @@ export const DASHBOARD_WIDGET_IDS = [
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
 
 /** Hidden from dashboard grid and customize picker (legacy cards only). */
-export const RETIRED_DASHBOARD_WIDGET_IDS = [] as const satisfies readonly DashboardWidgetId[];
+export const RETIRED_DASHBOARD_WIDGET_IDS = [
+  "team_travel",
+  "team_medical_service",
+  "staff_messages",
+] as const satisfies readonly DashboardWidgetId[];
 
 export function stripRetiredDashboardWidgets(order: DashboardWidgetSlotId[]): DashboardWidgetSlotId[] {
   const retired = new Set<string>(RETIRED_DASHBOARD_WIDGET_IDS);
@@ -345,17 +349,13 @@ export function getWidgetCategory(id: DashboardWidgetId): DashboardWidgetCategor
 export const DEFAULT_DASHBOARD_WIDGET_ORDER: DashboardWidgetId[] = [
   "staff_daily_progress",
   "urgent_top",
+  "incidents",
   "human_resources",
   "finance",
   "maintenance",
   "operations_tasks",
   "purchase_orders",
   "miscellaneous",
-  // Admin → Staff WhatsApp composer + delivery / read receipts feed.
-  // Goes high in the default order because it's a verb-y "I want to
-  // do something now" widget, sitting next to the inbox lanes that
-  // surface the work to communicate about.
-  "staff_messages",
   "meetings_reminders",
   "insights",
   "tasks_demands",

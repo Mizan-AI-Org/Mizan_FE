@@ -11,8 +11,8 @@ type Props = {
   /** Monthly price per module key (from the backend catalog). */
   prices?: Partial<Record<ModuleKey, number>>;
   pricing?: ModulePricing;
-  /** "auth" = dark signup screen, "app" = themed settings page. */
-  variant?: "auth" | "app";
+  /** "auth" = dark signup; "app" = settings; "onboarding" = wizard (softer rounded cards). */
+  variant?: "auth" | "app" | "onboarding";
   disabled?: boolean;
   /** Footer under the total (e.g. "14 days free"). */
   totalNote?: string;
@@ -54,6 +54,25 @@ const STYLES = {
     total: "border-primary/30 bg-primary/[0.05]",
     totalText: "text-foreground",
     group: "text-muted-foreground",
+  },
+  onboarding: {
+    card: "border-slate-200/90 bg-white/95 shadow-sm hover:border-emerald-300/70 hover:shadow-md dark:border-slate-800/90 dark:bg-slate-900/55 dark:hover:border-emerald-700/50",
+    cardOn:
+      "border-emerald-500/55 bg-gradient-to-br from-emerald-50/95 to-white shadow-md shadow-emerald-500/10 ring-1 ring-emerald-500/15 dark:from-emerald-950/35 dark:to-slate-900/60 dark:border-emerald-600/45",
+    icon: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+    iconOn: "bg-emerald-500 text-white shadow-sm shadow-emerald-500/25",
+    title: "text-slate-900 dark:text-slate-100",
+    body: "text-slate-600 dark:text-slate-400",
+    muted: "text-slate-500 dark:text-slate-500",
+    check: "border-slate-300 dark:border-slate-600",
+    checkOn: "border-emerald-500 bg-emerald-500 text-white",
+    badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    core: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+    link: "text-emerald-600 hover:text-emerald-700 dark:text-emerald-400",
+    price: "text-slate-700 dark:text-slate-300",
+    total: "border-emerald-200/80 bg-white/90 shadow-sm dark:border-emerald-900/50 dark:bg-slate-900/70",
+    totalText: "text-slate-900 dark:text-slate-100",
+    group: "text-slate-500 dark:text-slate-500",
   },
 } as const;
 
@@ -133,7 +152,10 @@ export function ModulePicker({ value, onChange, recommended, prices = {}, pricin
               ) : null}
             </p>
             <div
-              className={cn("grid gap-2", variant === "app" && "sm:grid-cols-2 sm:gap-2.5")}
+              className={cn(
+                "grid gap-2.5 sm:gap-3",
+                (variant === "app" || variant === "onboarding") && "sm:grid-cols-2",
+              )}
               role="group"
               aria-label={t(`modules.bundle.${bundle}`)}
             >
@@ -142,6 +164,10 @@ export function ModulePicker({ value, onChange, recommended, prices = {}, pricin
                 const Icon = m.icon;
                 const isCore = !!m.core;
                 const price = prices[m.key];
+                const cardRadius =
+                  variant === "onboarding" ? "rounded-3xl" : variant === "auth" ? "rounded-xl" : "rounded-xl";
+                const iconRadius = variant === "onboarding" ? "rounded-2xl" : "rounded-lg";
+                const checkRadius = variant === "onboarding" ? "rounded-full" : "rounded-md";
                 return (
                   <button
                     key={m.key}
@@ -151,13 +177,24 @@ export function ModulePicker({ value, onChange, recommended, prices = {}, pricin
                     aria-disabled={isCore || disabled}
                     onClick={() => toggle(m.key)}
                     className={cn(
-                      "group relative flex w-full items-start gap-3 rounded-xl border text-start transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-0",
-                      variant === "auth" ? "px-3 py-2.5 focus-visible:ring-[#00E676]/50" : "p-3 focus-visible:ring-primary/50",
+                      "group relative flex w-full items-start gap-3.5 border text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-0",
+                      cardRadius,
+                      variant === "auth"
+                        ? "px-3 py-2.5 focus-visible:ring-[#00E676]/50"
+                        : variant === "onboarding"
+                          ? "p-4 sm:p-[1.125rem] focus-visible:ring-emerald-500/40"
+                          : "p-3 focus-visible:ring-primary/50",
                       active ? s.cardOn : s.card,
                       isCore ? "cursor-default" : "cursor-pointer",
                     )}
                   >
-                    <span className={cn("mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", active ? s.iconOn : s.icon)}>
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center",
+                        iconRadius,
+                        active ? s.iconOn : s.icon,
+                      )}
+                    >
                       <Icon className="h-[18px] w-[18px]" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1 space-y-1">
@@ -190,7 +227,8 @@ export function ModulePicker({ value, onChange, recommended, prices = {}, pricin
                         <span
                           aria-hidden
                           className={cn(
-                            "flex h-5 w-5 items-center justify-center rounded-md border transition-colors",
+                            "flex h-5 w-5 items-center justify-center border transition-colors",
+                            checkRadius,
                             active ? s.checkOn : s.check,
                           )}
                         >
@@ -212,7 +250,13 @@ export function ModulePicker({ value, onChange, recommended, prices = {}, pricin
       })}
 
       {showPrices ? (
-        <div className={cn("sticky bottom-0 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border px-4 py-3 backdrop-blur", s.total)}>
+        <div
+          className={cn(
+            "sticky bottom-0 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border px-4 py-3 backdrop-blur",
+            variant === "onboarding" ? "rounded-3xl" : "rounded-xl",
+            s.total,
+          )}
+        >
           <span className={cn("text-sm font-semibold", s.totalText)}>{t("modules.total_label")}</span>
           <span className={cn("text-lg font-black tabular-nums", s.totalText)} aria-live="polite">
             {t("modules.per_month", { price: formatMoney(total, currency) })}
