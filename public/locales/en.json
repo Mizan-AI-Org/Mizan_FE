@@ -7422,5 +7422,13 @@
   "escalation_filter.sites": "Sites",
   "escalation_filter.save": "Save filter",
   "escalation_filter.saved": "Escalation filter saved.",
-  "escalation_filter.error": "Could not save the filter."
+  "escalation_filter.error": "Could not save the filter.",
+  "announcements.daily.title": "Today's announcement",
+  "announcements.daily.hint": "One short message every staff member reads in their morning WhatsApp brief today.",
+  "announcements.daily.placeholder": "e.g. Health inspector visits at 11. Deliveries at 14:00.",
+  "announcements.daily.save": "Save",
+  "announcements.daily.clear": "Remove",
+  "announcements.daily.saved": "Today's announcement saved",
+  "announcements.daily.cleared": "Today's announcement removed",
+  "announcements.daily.error": "Could not save the announcement"
 }

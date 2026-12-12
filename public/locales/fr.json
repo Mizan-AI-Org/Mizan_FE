@@ -7422,5 +7422,13 @@
   "escalation_filter.sites": "Sites",
   "escalation_filter.save": "Enregistrer le filtre",
   "escalation_filter.saved": "Filtre d'escalade enregistré.",
-  "escalation_filter.error": "Impossible d'enregistrer le filtre."
+  "escalation_filter.error": "Impossible d'enregistrer le filtre.",
+  "announcements.daily.title": "Annonce du jour",
+  "announcements.daily.hint": "Un court message que chaque membre de l'équipe lit aujourd'hui dans son brief WhatsApp du matin.",
+  "announcements.daily.placeholder": "ex. Visite de l'inspecteur sanitaire à 11 h. Livraison à 14 h.",
+  "announcements.daily.save": "Enregistrer",
+  "announcements.daily.clear": "Retirer",
+  "announcements.daily.saved": "Annonce du jour enregistrée",
+  "announcements.daily.cleared": "Annonce du jour retirée",
+  "announcements.daily.error": "Impossible d'enregistrer l'annonce"
 }
