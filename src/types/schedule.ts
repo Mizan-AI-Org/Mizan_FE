@@ -134,4 +134,13 @@ export interface WeeklyScheduleData {
   is_published: boolean;
   assigned_shifts: BackendShift[];
   process_occurrences?: ProcessOccurrence[];
+  /** Planning rules this week breaks (rules only warn; saving is never blocked). */
+  planning_warnings?: PlanningWarning[];
+}
+
+export interface PlanningWarning {
+  ruleId: string;
+  kind: "min_staff" | "max_days";
+  day: string;
+  message: string;
 }

@@ -7430,5 +7430,17 @@
   "announcements.daily.clear": "إزالة",
   "announcements.daily.saved": "تحفظ إعلان اليوم",
   "announcements.daily.cleared": "تحيّد إعلان اليوم",
-  "announcements.daily.error": "ما قدرناش نحفظو الإعلان"
+  "announcements.daily.error": "ما قدرناش نحفظو الإعلان",
+  "planning_rules.title": "قواعد التخطيط",
+  "planning_rules.subtitle": "قواعد الحضور اللي كيتراجع عليها التخطيط الأسبوعي. غير كتنبّه، ما كتمنع والو.",
+  "planning_rules.add_label": "زيد قاعدة",
+  "planning_rules.placeholder": "على الأقل 2 نُدُل فكل شيفت",
+  "planning_rules.add": "زيد",
+  "planning_rules.hint": "قولها بكلامك: «على الأقل 2 نُدُل فكل شيفت» أو «ما تخدم حتى واحد أكثر من 5 أيام فالسيمانة».",
+  "planning_rules.active": "القاعدة مفعّلة",
+  "planning_rules.delete": "حذف القاعدة",
+  "planning_rules.empty": "ما كاين حتى قاعدة دابا.",
+  "planning_rules.saved": "تسجلات القاعدة",
+  "planning_rules.error": "ما قدرناش نسجلو القاعدة",
+  "planning_rules.banner_title": "تخطيط هاد السيمانة ما كيحترمش القواعد ديالك"
 }

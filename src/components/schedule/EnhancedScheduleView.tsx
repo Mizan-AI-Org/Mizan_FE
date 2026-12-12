@@ -4,6 +4,7 @@ import { RotaWeekView } from "./RotaViews";
 import { StaffScheduleListView } from "./StaffScheduleListView";
 import { StaffTimesheetView } from "./StaffTimesheetView";
 import ShiftModal from "@/components/ShiftModal";
+import { PlanningWarningsBanner } from "@/components/schedule/PlanningWarningsBanner";
 import type { Shift, StaffMember, WeeklyScheduleData, BackendShift, TaskPriority } from "@/types/schedule";
 import { displayShiftTitle } from "@/lib/shiftDisplay";
 import { mergeTeamShifts } from "@/lib/mergeTeamShifts";
@@ -184,6 +185,7 @@ const EnhancedScheduleView: React.FC = () => {
         is_published: placeholder?.is_published ?? false,
         assigned_shifts: placeholder?.assigned_shifts ?? [],
         process_occurrences: placeholder?.process_occurrences ?? [],
+        planning_warnings: placeholder?.planning_warnings ?? [],
       };
     },
     // Light polling so newly generated schedules show up on the calendar
@@ -396,6 +398,8 @@ const EnhancedScheduleView: React.FC = () => {
         throw new Error((errBody as { detail?: string }).detail || t("schedule.save_failed"));
       }
       toast.success(isUpdate ? t("toasts.shift_updated") : t("toasts.shift_created"));
+      const saved = (await response.json().catch(() => null)) as { warning?: string } | null;
+      if (saved?.warning) toast.warning(saved.warning);
       refetchShifts();
       setIsShiftModalOpen(false);
     } catch (error) {
@@ -429,6 +433,7 @@ const EnhancedScheduleView: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      <PlanningWarningsBanner warnings={scheduleData?.planning_warnings} />
       <Tabs
         value={currentView}
         onValueChange={(v) => setCurrentView(v as "week" | "shifts" | "timesheet" | "list")}

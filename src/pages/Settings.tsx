@@ -90,6 +90,7 @@ import { cn } from "@/lib/utils";
 import { API_BASE, api } from "@/lib/api";
 import { mergeLegacyIncidentAssignees } from "@/lib/categoryOwners";
 import { EscalationFilterCard } from "@/components/settings/EscalationFilterCard";
+import { PlanningRulesCard } from "@/components/settings/PlanningRulesCard";
 import { ResponsibilitySettings } from "@/components/responsibilities/ResponsibilitySettings";
 import { CategoryOwnerPicker } from "@/components/settings/CategoryOwnerPicker";
 import type { StaffPickerRow } from "@/lib/staffPicker";
@@ -1132,6 +1133,7 @@ function Settings() {
             </SettingsSection>
 
             {!isStaff ? <EscalationFilterCard /> : null}
+            {!isStaff ? <PlanningRulesCard /> : null}
 
             <SettingsFormActions hint={t("settings.save_hint")}>
               <Button
