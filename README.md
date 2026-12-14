@@ -122,7 +122,6 @@ cp .env.example .env
 |----------|---------|
 | `VITE_BACKEND_URL` | Optional. Leave unset in dev to use Vite proxy → `localhost:8000` |
 | `VITE_MASTRA_CHAT_ENABLED` | In-app Agent (`true` / `false`) |
-| `VITE_FIREBASE_*` | FCM push (optional) |
 | `VITE_SENTRY_DSN` | Browser Sentry (optional) |
 
 **Never commit** `.env` or files with real Firebase / Sentry keys.
