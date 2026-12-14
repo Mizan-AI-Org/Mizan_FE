@@ -1,0 +1,9 @@
+# Reviewed 14 Dec 2026. All are public-by-design client values in OLD history; none exist at HEAD
+# (.env is no longer tracked). Firebase web API keys ship to every browser; the Supabase JWT has role "anon".
+# Rotating the Firebase key in the Google console is optional hygiene (restrict it by HTTP referrer).
+592c68694634ac7d64e57141e406c974da0ad25f:.env:gcp-api-key:12
+592c68694634ac7d64e57141e406c974da0ad25f:public/firebase-messaging-sw.js:gcp-api-key:13
+85df654222dbb45143fa538c692dca116f4c5304:public/firebase-messaging-sw.js:gcp-api-key:13
+b4daa21ac7b9d35accde4c153550241ac58741bd:.env:jwt:2
+62226f90555ff7c5a54b5deb8803bd0c26bf7338:.env:jwt:2
+49b8f60a2461b4b43018a8d211fdaef2bf47ed8e:src/integrations/supabase/client.ts:jwt:6

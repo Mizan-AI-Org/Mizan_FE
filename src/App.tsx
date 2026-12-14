@@ -19,19 +19,16 @@ import { PageLoadingSkeleton } from "./components/skeletons";
 // tiny so the initial JS chunk can paint the shell + skeleton immediately.
 const InventoryItemsPage = React.lazy(() => import("./pages/inventory/InventoryItemsPage"));
 const StockCountPage = React.lazy(() => import("./pages/inventory/StockCountPage"));
-const PurchasingPage = React.lazy(() => import("./pages/PurchasingPage"));
 const BillingInvoicePage = React.lazy(() => import("./pages/BillingInvoicePage"));
 const VerifySignaturePage = React.lazy(() => import("./pages/VerifySignaturePage"));
 const AgencyJobsPage = React.lazy(() => import("./pages/AgencyJobsPage"));
 const ProcurementHubPage = React.lazy(() => import("./pages/ProcurementHubPage"));
 const ApprovalsPage = React.lazy(() => import("./pages/ApprovalsPage"));
-const PurchaseOrdersPage = React.lazy(() => import("./pages/inventory/PurchaseOrdersPage"));
 const SuppliersPage = React.lazy(() => import("./pages/inventory/SuppliersPage"));
 const StockAdjustmentsPage = React.lazy(() => import("./pages/inventory/StockAdjustmentsPage"));
 const DailySalesReportsPage = React.lazy(() => import("./pages/reporting/DailySalesReportsPage"));
 const SalesAndPrepPage = React.lazy(() => import("./pages/SalesAndPrepPage"));
 const SalesHubPage = React.lazy(() => import("./pages/SalesHubPage"));
-const ReservationsPage = React.lazy(() => import("./pages/ReservationsPage"));
 const AttendanceReportsPage = React.lazy(() => import("./pages/reporting/AttendanceReportsPage"));
 const InventoryReportsPage = React.lazy(() => import("./pages/reporting/InventoryReportsPage"));
 const LaborAttendanceReportPage = React.lazy(() => import("./pages/reporting/LaborAttendanceReportPage"));
@@ -46,7 +43,6 @@ const DomainOverviewPage = React.lazy(() =>
 );
 const Dashboard = React.lazy(() => import("./pages/Dashboard"));
 const ProjectsPage = React.lazy(() => import("./pages/ProjectsPage"));
-const AutomationHubPage = React.lazy(() => import("./pages/os/AutomationHubPage"));
 const LocationsOverview = React.lazy(
   () => import("./pages/LocationsOverview")
 );
