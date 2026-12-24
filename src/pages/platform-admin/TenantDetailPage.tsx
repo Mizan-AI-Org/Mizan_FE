@@ -235,7 +235,7 @@ export default function TenantDetailPage() {
         <Info label="Address" value={data.address || "Not given"} />
       </div>
 
-      <TenantSnapshot id={id} />
+      <TenantSnapshot id={id} people={staff} />
       <TenantModuleBilling restaurantId={id} />
       <TenantAgencyStatus tenantId={id} restaurantType={data?.restaurant_type} />
 
