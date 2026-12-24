@@ -100,14 +100,14 @@ export default function PlatformAdminLogin({ deniedMessage }: Props) {
               Platform Admin
             </h1>
             <p className="mt-4 text-base leading-relaxed text-slate-400 sm:text-lg">
-              Internal console for operators — tenants, billing, agent quality, and system health.
+              For the Mizan team: your customers, your money, Miya and the system in one place.
             </p>
 
             <ul className="mt-10 hidden space-y-4 sm:block">
               {[
-                "Cross-tenant visibility and support tools",
-                "Agent conversations, turns, and accuracy metrics",
-                "WhatsApp, billing, and platform health monitoring",
+                "Business: money, customers and messages",
+                "Technology: Miya, connected services and alerts",
+                "What needs you today, before anything else",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-3 text-sm text-slate-300">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00E676]/15 text-[#00E676]">

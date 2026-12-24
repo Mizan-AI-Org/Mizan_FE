@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { opsGet, opsPost, type AlertList } from "@/lib/opsApi";
+import { personName } from "@/lib/opsPeople";
 import { plural } from "@/lib/opsFormat";
 import { Choice, OpsTable, PageHeader, PageState, Section, Status, When, opsWide } from "@/components/platform-admin/opsUi";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
@@ -63,7 +64,7 @@ export default function AlertsPage() {
           { head: "Level", cell: (a) => <Status tone={a.resolved_at ? "ok" : a.severity === "critical" ? "bad" : "warn"}>{a.resolved_at ? "Cleared" : a.severity === "critical" ? "Act now" : "Look into it"}</Status> },
           { head: "Started", cell: (a) => <When at={a.first_seen} /> },
           { head: "Cleared", cell: (a) => (a.resolved_at ? <When at={a.resolved_at} /> : "Still open") },
-          { head: "Seen by", cell: (a) => a.seen_by || "Nobody yet" },
+          { head: "Seen by", cell: (a) => (a.seen_by ? personName(a.seen_by) : "Nobody yet") },
           { head: "Open", cell: (a) => (a.link ? <Link className={opsLink} to={a.link}>Open</Link> : "") },
         ]} />
         <OpsPagination page={d.page} pageSize={d.page_size} total={d.count} onPageChange={setPage} />

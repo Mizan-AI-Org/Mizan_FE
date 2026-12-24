@@ -1,44 +1,54 @@
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import { opsGet, opsPost, type OpsAlert, type Today } from "@/lib/opsApi";
-import { verdicts } from "@/lib/opsVerdicts";
-import { count, dayLabel, duration, mad, monthLabel, percent, plural, usd } from "@/lib/opsFormat";
+import { ArrowRight, XCircle } from "lucide-react";
+import { opsGet, opsPost, type Today } from "@/lib/opsApi";
+import { personName } from "@/lib/opsPeople";
+import { headline, sideVerdicts, todoRows, urgentElsewhere, type TodoRow } from "@/lib/opsToday";
+import { count, dayLabel, duration, mad, monthLabel, percent, plural, usd, when } from "@/lib/opsFormat";
 import { PageHeader, PageState, Section, Stat, Stats, Status, When, opsWide } from "@/components/platform-admin/opsUi";
 import { OpsChart } from "@/components/platform-admin/OpsCharts";
+import { SIDES, type Side } from "@/components/platform-admin/opsNav";
 import { opsBtnGhost, opsLink } from "@/components/platform-admin/opsStyles";
 
-function AlertRow({ alert }: { alert: OpsAlert }) {
+const SHOWN = 10;
+
+function Todo({ row }: { row: TodoRow }) {
   const client = useQueryClient();
+  const unseen = row.alerts.filter((a) => !a.seen_by);
   const seen = useMutation({
-    mutationFn: () => opsPost(`alerts/${alert.id}/seen`),
-    onSuccess: () => {
+    mutationFn: () => Promise.all(unseen.map((a) => opsPost(`alerts/${a.id}/seen`))),
+    onSettled: () => {
       client.invalidateQueries({ queryKey: ["ops-today"] });
       client.invalidateQueries({ queryKey: ["ops-alerts"] });
     },
   });
+  const seenBy = [...new Set(row.alerts.filter((a) => a.seen_by).map((a) => personName(a.seen_by)))].join(", ");
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0 dark:border-slate-800">
+    <li className="flex flex-wrap items-start justify-between gap-3 border-t border-slate-100 py-3.5 first:border-t-0 dark:border-slate-800">
       <div className="min-w-0 max-w-prose">
         <div className="flex flex-wrap items-center gap-2">
-          <Status tone={alert.severity === "critical" ? "bad" : "warn"}>{alert.severity === "critical" ? "Act now" : "Look into it"}</Status>
-          <span className="font-semibold text-slate-900 dark:text-white">{alert.title}</span>
+          <Status tone={row.tone}>{row.label}</Status>
+          <span className="break-words font-semibold text-slate-900 dark:text-white">{row.title}</span>
         </div>
-        {alert.body ? <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{alert.body}</p> : null}
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Started <When at={alert.first_seen} />{alert.seen_by ? `. Seen by ${alert.seen_by}` : ""}
-        </p>
+        {row.lines.length ? <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{row.lines.join(". ")}</p> : null}
+        {row.alerts.length ? (
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Started <When at={row.alerts[0].first_seen} />{seenBy ? `. Seen by ${seenBy}` : ""}
+          </p>
+        ) : null}
+        {seen.error ? <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-400">{(seen.error as Error).message}</p> : null}
       </div>
-      <div className="flex items-center gap-3">
-        {!alert.seen_by ? <button type="button" className={opsBtnGhost} disabled={seen.isPending} onClick={() => seen.mutate()}>Mark as seen</button> : null}
-        {alert.link ? <Link to={alert.link} className={opsLink}>Open</Link> : null}
+      <div className="flex flex-wrap items-center gap-4">
+        {unseen.length ? <button type="button" className={opsBtnGhost} disabled={seen.isPending} onClick={() => seen.mutate()}>Mark as seen</button> : null}
+        {row.billing ? <Link to="/admin/billing" className={opsLink} aria-label={`Billing task for ${row.title}`}>Billing task</Link> : null}
+        <Link to={row.to} className={opsLink} aria-label={`Open ${row.title}`}>Open</Link>
       </div>
     </li>
   );
 }
 
-export default function TodayPage() {
+export default function TodayPage({ side = "business" }: { side?: Side }) {
   const { data: d, error, refetch } = useQuery({
     queryKey: ["ops-today"], queryFn: () => opsGet<Today>("today"), refetchInterval: 60_000,
   });
@@ -48,17 +58,27 @@ export default function TodayPage() {
   const { people, used } = customers;
   const week = d.messages["7d"];
   const miya = d.miya["7d"];
-  const nothing = !d.alerts.length && !d.billing_todo_count && !customers.attention.length;
+  const rows = todoRows(d, side);
+  const elsewhere = urgentElsewhere(d, side);
+  const moreTasks = side === "business" ? d.billing_todo_count - d.billing_todo.length : 0;
 
   return (
     <div className={opsWide}>
-      <PageHeader title="Today" updatedAt={d.updated_at}>
-        Your customers, your money and your system. The page refreshes itself every minute.
+      <PageHeader title={headline(d, side)}>
+        {SIDES[side].label} today. Updated {when(d.updated_at)}, and again every minute.
       </PageHeader>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {verdicts(d).map((v) => (
-          <Link key={v.area} to={v.to} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-slate-700 dark:bg-slate-900">
+      {elsewhere ? (
+        <Link to={elsewhere.to} className="flex items-center gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-100 dark:hover:bg-rose-950">
+          <XCircle className="h-5 w-5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">{side === "business" ? "Technology" : "Business"} problem: {elsewhere.text}</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+        </Link>
+      ) : null}
+
+      <div className={`grid gap-3 ${side === "business" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {sideVerdicts(d, side).map((v) => (
+          <Link key={v.area} to={v.to} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[var(--ops-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ops-ink)] dark:border-slate-700 dark:bg-slate-900">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-900 dark:text-white">{v.area}</span>
               <Status tone={v.tone}>{v.word}</Status>
@@ -68,39 +88,19 @@ export default function TodayPage() {
         ))}
       </div>
 
-      <Section title="Needs your attention" note={nothing ? undefined : "Problems first, then customers and billing tasks."}>
-        {nothing ? <p className="text-sm text-slate-600 dark:text-slate-300">Nothing needs you right now.</p> : null}
-        <ul>
-          {d.alerts.map((a) => <AlertRow key={a.id} alert={a} />)}
-          {d.billing_todo.map((b) => (
-            <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0 dark:border-slate-800">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <Status tone="warn">Billing task</Status>
-                <span className="font-medium text-slate-900 dark:text-white">{b.title}</span>
-              </div>
-              <Link to={b.restaurant_id ? `/admin/tenants/${b.restaurant_id}` : "/admin/billing"} className={opsLink}>Open</Link>
-            </li>
-          ))}
-          {customers.attention.slice(0, 8).map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0 dark:border-slate-800">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Status tone={t.health === "risk" ? "bad" : "warn"}>{t.health === "risk" ? "Customer at risk" : "Customer to watch"}</Status>
-                  <span className="font-medium text-slate-900 dark:text-white">{t.name}</span>
-                </div>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t.reasons.join(". ")}</p>
-              </div>
-              <Link to={`/admin/tenants/${t.id}`} className={opsLink}>Open</Link>
-            </li>
-          ))}
-        </ul>
-        {customers.attention.length > 8 ? (
-          <Link to="/admin/tenants" className={`${opsLink} mt-2 inline-flex items-center gap-1 text-sm`}>
-            See all {customers.attention.length} customers <ArrowRight className="h-4 w-4" />
-          </Link>
-        ) : null}
-      </Section>
+      {rows.length ? (
+        <Section title="Needs your attention" note={side === "business" ? "One line per business, the most urgent first." : "The most urgent first."}>
+          <ul>{rows.slice(0, SHOWN).map((row) => <Todo key={row.key} row={row} />)}</ul>
+          {rows.length > SHOWN || moreTasks > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+              {rows.length > SHOWN ? <Link to={side === "business" ? "/admin/tenants" : "/admin/alerts"} className={opsLink}>{rows.length - SHOWN} more</Link> : null}
+              {moreTasks > 0 ? <Link to="/admin/billing" className={opsLink}>{plural(moreTasks, "more billing task")}</Link> : null}
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
 
+      {side === "business" ? <>
       <Section title="Money" note="In Moroccan dirhams, from your module prices and the invoices you issued.">
         <Stats>
           <Stat label="Expected each month" value={mad(money.expected_monthly_ht)} to="/admin/revenue"
@@ -152,7 +152,7 @@ export default function TodayPage() {
             series={[{ key: "rest", label: "Sent" }, { key: "failed", label: "Failed" }]} format={count} stacked />
         </div>
       </Section>
-
+      </> : <>
       <Section title="Miya, last 7 days">
         <Stats>
           <Stat label="Answers" value={count(miya.turns)} to="/admin/agent/turns" meaning={`From ${plural(miya.people, "person", "people")} on WhatsApp and the web.`} />
@@ -178,6 +178,7 @@ export default function TodayPage() {
             tone={system.jobs.failed + system.jobs.late ? "bad" : undefined} meaning={`Without a problem. ${count(system.jobs.failed)} failing, ${count(system.jobs.late)} stopped.`} />
         </Stats>
       </Section>
+      </>}
     </div>
   );
 }

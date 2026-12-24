@@ -3,24 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useOutletContext } from "react-router-dom";
 import { platformApi, type PlatformMe } from "@/lib/platformApi";
 import { Loader2, Plus, Shield } from "lucide-react";
+import { plural } from "@/lib/opsFormat";
+import { personName } from "@/lib/opsPeople";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
-import {
-  opsBadgeOk,
-  opsBadgeViolet,
-  opsBtnGhost,
-  opsBtnPrimary,
-  opsCard,
-  opsInput,
-  opsLink,
-  opsMuted,
-  opsPage,
-  opsRow,
-  opsSubtitle,
-  opsTableWrap,
-  opsTd,
-  opsTh,
-  opsTitle,
-} from "@/components/platform-admin/opsStyles";
+import { OpsTable, PageHeader, PageState, Section, Status, opsWide } from "@/components/platform-admin/opsUi";
+import { opsBadgeViolet, opsBtnGhost, opsBtnPrimary, opsCard, opsInput, opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
 
 const PAGE_SIZE = 20;
 
@@ -39,7 +26,7 @@ export default function OperatorsPage() {
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, error: loadError, refetch } = useQuery({
     queryKey: ["platform-operators"],
     queryFn: () => platformApi.operators(),
   });
@@ -81,27 +68,14 @@ export default function OperatorsPage() {
   });
 
   return (
-    <div className={opsPage}>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className={opsTitle}>Operators</h2>
-          <p className={opsSubtitle}>
-            Mizan staff accounts with access to Platform Admin (/admin)
-          </p>
-        </div>
-        <button
-          type="button"
-          className={opsBtnPrimary}
-          onClick={() => {
-            setOpen((v) => !v);
-            setError(null);
-            setOkMsg(null);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          Add operator
+    <div className={opsWide}>
+      <PageHeader title="Operators" actions={
+        <button type="button" className={opsBtnPrimary} onClick={() => { setOpen((v) => !v); setError(null); setOkMsg(null); }}>
+          <Plus className="h-4 w-4" /> Add operator
         </button>
-      </header>
+      }>
+        The Mizan team members who can open this admin. Their email is shown because they sign in with it.
+      </PageHeader>
 
       {okMsg ? (
         <p className="text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50 rounded-lg px-3 py-2">
@@ -127,7 +101,7 @@ export default function OperatorsPage() {
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5 sm:col-span-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                 Email
               </span>
               <input
@@ -139,7 +113,7 @@ export default function OperatorsPage() {
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                 First name
               </span>
               <input
@@ -149,7 +123,7 @@ export default function OperatorsPage() {
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                 Last name
               </span>
               <input
@@ -159,7 +133,7 @@ export default function OperatorsPage() {
               />
             </label>
             <label className="block space-y-1.5 sm:col-span-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                 Temporary password
               </span>
               <input
@@ -200,61 +174,21 @@ export default function OperatorsPage() {
         </section>
       ) : null}
 
-      {isLoading ? (
-        <div className="flex h-40 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
-        </div>
-      ) : (
-        <div className={opsTableWrap}>
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                <th className={opsTh}>Operator</th>
-                <th className={opsTh}>Flags</th>
-                <th className={opsTh}>Active</th>
-                <th className={opsTh} />
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((u) => (
-                <tr key={u.id} className={opsRow}>
-                  <td className={opsTd}>
-                    <Link
-                      to={`/admin/operators/${u.id}`}
-                      className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                    >
-                      {u.first_name} {u.last_name}
-                    </Link>
-                    <div className={opsMuted}>{u.email}</div>
-                  </td>
-                  <td className={`${opsTd} space-x-1`}>
-                    <span className={opsBadgeOk}>Ops</span>
-                    {u.is_superuser ? <span className={opsBadgeViolet}>Super</span> : null}
-                  </td>
-                  <td className={opsTd}>{u.is_active ? "Yes" : "No"}</td>
-                  <td className={opsTd}>
-                    <Link to={`/admin/operators/${u.id}`} className={`text-xs ${opsLink}`}>
-                      Edit →
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-              {pageRows.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
-                    No operators yet
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-          <OpsPagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={total}
-            onPageChange={setPage}
-          />
-        </div>
+      {!data || loadError ? <PageState error={loadError} onRetry={refetch} /> : (
+        <Section title={plural(total, "operator")}>
+          <OpsTable rows={pageRows} rowKey={(u) => u.id} empty="No operators yet." columns={[
+            { head: "Operator", cell: (u) => (
+              <div>
+                <Link to={`/admin/operators/${u.id}`} className={opsLink}>{personName(u.first_name, u.last_name)}</Link>
+                <p className={`${opsMuted} break-all`}>{u.email}</p>
+              </div>
+            ) },
+            { head: "Access", cell: (u) => (u.is_superuser ? <span className={opsBadgeViolet}>Superuser</span> : "Operator") },
+            { head: "Account", cell: (u) => <Status tone={u.is_active ? "ok" : "off"}>{u.is_active ? "Active" : "Disabled"}</Status> },
+            { head: "Change", right: true, cell: (u) => <Link to={`/admin/operators/${u.id}`} className={opsLink}>Edit</Link> },
+          ]} />
+          <OpsPagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+        </Section>
       )}
     </div>
   );

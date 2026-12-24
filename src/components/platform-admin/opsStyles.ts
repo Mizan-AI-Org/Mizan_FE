@@ -1,17 +1,17 @@
 /** Shared theme-aware helpers for Platform Admin pages. */
 
-export const opsPage = "p-6 sm:p-8 space-y-6 max-w-6xl";
+export const opsPage = "mx-auto max-w-7xl space-y-6 p-4 sm:p-8";
 export const opsTitle =
   "text-2xl font-bold tracking-tight text-slate-900 dark:text-white";
 export const opsSubtitle = "mt-1 text-sm text-slate-500 dark:text-slate-400";
 export const opsLink =
-  "font-semibold text-emerald-700 dark:text-emerald-400 hover:underline";
+  "font-semibold text-[var(--ops-ink,#047857)] hover:underline";
 export const opsCard =
   "rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm";
 export const opsInput =
-  "h-9 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 text-sm outline-none focus:border-[#00E676] focus:ring-2 focus:ring-[#00E676]/20 placeholder:text-slate-400 dark:placeholder:text-slate-500";
+  "h-9 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 text-sm outline-none focus:border-[var(--ops-ink)] focus:ring-2 focus:ring-[var(--ops-soft)] placeholder:text-slate-400 dark:placeholder:text-slate-500";
 export const opsBtnPrimary =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#00E676] px-4 text-sm font-semibold text-slate-900 hover:bg-[#00F77B] disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--ops-solid)] px-4 text-sm font-semibold text-[var(--ops-on-solid)] hover:bg-[var(--ops-solid-hover)] disabled:opacity-50";
 export const opsBtnGhost =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50";
 export const opsTableWrap =

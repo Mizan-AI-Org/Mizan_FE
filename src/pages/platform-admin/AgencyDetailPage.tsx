@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { personName } from "@/lib/opsPeople";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, Plus } from "lucide-react";
@@ -41,7 +42,7 @@ export default function AgencyDetailPage() {
   if (isLoading) {
     return (
       <div className="flex h-60 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
       </div>
     );
   }
@@ -57,7 +58,7 @@ export default function AgencyDetailPage() {
       <header>
         <h2 className={opsTitle}>{data.name}</h2>
         <p className={opsSubtitle}>
-          {data.email} · {data.phone || "no office phone"} · owner {data.ownerName || "-"}
+          {data.email}, {data.phone || "no office phone"}. Owner: {personName(data.ownerName)}
         </p>
       </header>
 

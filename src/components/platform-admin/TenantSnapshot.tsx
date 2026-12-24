@@ -1,4 +1,5 @@
 import React from "react";
+import { personName } from "@/lib/opsPeople";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { opsGet, type OpsTenantDetail } from "@/lib/opsApi";
@@ -9,7 +10,14 @@ import { opsLink } from "@/components/platform-admin/opsStyles";
 const WORDS = { risk: ["bad", "At risk"], watch: ["warn", "Watch"], good: ["ok", "Healthy"], off: ["off", "Switched off"] } as const;
 
 /** Health, usage, messages, Miya, cost and money of one customer, above its settings. */
-export default function TenantSnapshot({ id }: { id: string }) {
+type People = Array<{ id: string; first_name: string; last_name: string }>;
+
+export default function TenantSnapshot({ id, people = [] }: { id: string; people?: People }) {
+  /** The activity record keeps the sign-in email; here the person is shown by name. */
+  const about = (target: string, targetId: string) => {
+    const person = people.find((u) => u.id === targetId);
+    return person || target.includes("@") ? personName(person?.first_name, person?.last_name) : target;
+  };
   const { data: t, error, refetch } = useQuery({ queryKey: ["ops-tenant", id], queryFn: () => opsGet<OpsTenantDetail>(`tenants/${id}`) });
   if (!t || error) return <PageState error={error} onRetry={refetch} />;
   const [tone, word] = WORDS[t.health];
@@ -43,7 +51,7 @@ export default function TenantSnapshot({ id }: { id: string }) {
       ) : null}
       <Section title="What your team did here" action={<Link to="/admin/audit" className={opsLink}>All activity</Link>}>
         <OpsTable rows={t.actions} rowKey={(a) => a.id} empty="No admin action recorded for this customer." columns={[
-          { head: "Action", cell: (a) => a.label }, { head: "About", cell: (a) => a.target },
+          { head: "Action", cell: (a) => a.label }, { head: "About", cell: (a) => about(a.target, a.target_id) },
           { head: "Who", cell: (a) => a.actor_email }, { head: "When", cell: (a) => when(a.created_at) },
         ]} />
       </Section>

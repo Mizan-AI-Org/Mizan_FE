@@ -164,7 +164,6 @@ export type PlatformTenant = {
   subscription_status?: string | null;
   subscription_plan?: string | null;
   suspended: boolean;
-  deactivated?: boolean;
   onboarding_done: boolean;
   address?: string;
   owner?: {
@@ -210,13 +209,6 @@ export type PlatformTenant = {
     role: string;
     phone?: string;
     is_active: boolean;
-  }>;
-  recent_audit?: Array<{
-    id: string;
-    timestamp: string;
-    action_type: string;
-    description: string;
-    user_email: string | null;
   }>;
   general_settings?: Record<string, unknown>;
   onboarding_completed_at?: string | null;
@@ -311,6 +303,7 @@ export type PlatformAgentTurn = {
   restaurant_name: string;
   user: string | null;
   user_email: string | null;
+  user_name?: string;
   channel: string;
   input_text: string;
   interpreted_intent: string;
@@ -374,6 +367,7 @@ export type PlatformAgentConversation = {
   last_at: string;
   user_id: string | null;
   user_email: string | null;
+  user_name?: string;
   avg_confidence: number;
   success_count: number;
   fail_count: number;

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { opsGet, type Health, type OpsTenant, type Stamp } from "@/lib/opsApi";
 import { count, mad, plural, usd } from "@/lib/opsFormat";
+import { personName } from "@/lib/opsPeople";
 import { Choice, OpsTable, PageHeader, PageState, Section, Status, When, opsWide, type Tone } from "@/components/platform-admin/opsUi";
 import { BillingState } from "@/pages/platform-admin/RevenuePage";
 import { opsInput, opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
@@ -28,12 +29,12 @@ export default function TenantsPage() {
   const rows = health === "all" ? found : found.filter((t) => t.health === health);
   return (
     <div className={opsWide}>
-      <PageHeader title="Tenants" updatedAt={data.updated_at}>
+      <PageHeader title="Businesses" updatedAt={data.updated_at}>
         Every customer business: what it pays, how much it uses Mizan, and why it needs attention. The ones at risk come first.
       </PageHeader>
       <Section title={plural(rows.length, "business", "businesses")} action={
         <div className="flex flex-wrap items-center gap-2">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, owner or phone" aria-label="Search tenants" className={`${opsInput} w-full sm:w-64`} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, owner or phone" aria-label="Search businesses" className={`${opsInput} w-full sm:w-64`} />
           <Choice label="Health" value={health} onChange={setHealth} options={[
             { value: "all", label: `All ${found.length}` }, { value: "risk", label: `At risk ${n("risk")}` },
             { value: "watch", label: `Watch ${n("watch")}` }, { value: "good", label: `Healthy ${n("good")}` },
@@ -45,7 +46,7 @@ export default function TenantsPage() {
           { head: "Business", cell: (t) => (
             <div>
               <Link to={`/admin/tenants/${t.id}`} className={opsLink}>{t.name}</Link>
-              <p className={opsMuted}>{t.owner ? t.owner.name || t.owner.email : "No owner account"}</p>
+              <p className={opsMuted}>{t.owner ? personName(t.owner.name) : "No owner account"}</p>
             </div>
           ) },
           { head: "Health", cell: (t) => (

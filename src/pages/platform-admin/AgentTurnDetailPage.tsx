@@ -2,6 +2,8 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
+import { duration, when } from "@/lib/opsFormat";
+import { channelName, personName } from "@/lib/opsPeople";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import { platformApi, type PlatformAgentTurnDetail } from "@/lib/platformApi";
 import {
@@ -33,7 +35,7 @@ export default function AgentTurnDetailPage() {
   if (isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
       </div>
     );
   }
@@ -44,7 +46,7 @@ export default function AgentTurnDetailPage() {
     );
   }
 
-  const createdAt = data.created_at ? new Date(data.created_at).toLocaleString() : "—";
+  const createdAt = when(data.created_at);
   const executions = Array.isArray(data.capability_executions) ? data.capability_executions : [];
   const runMeta = asRecord(data.run_metadata);
   const tenantId = data.restaurant || null;
@@ -52,37 +54,37 @@ export default function AgentTurnDetailPage() {
 
   return (
     <div className={opsPage}>
-      <OpsBackNav to="/admin/agent/turns" label="Agent turns" />
+      <OpsBackNav to="/admin/agent/turns" label="Answers" />
 
       <header>
-        <h2 className={opsTitle}>Turn detail</h2>
+        <h2 className={opsTitle}>One answer</h2>
         <p className={opsSubtitle}>
-          {createdAt} · {data.channel || "—"} · {Number(data.total_ms) || 0}ms
+          {createdAt}, {channelName(data.channel)}, {data.total_ms ? `answered in ${duration(data.total_ms)}` : "answer time not measured"}
         </p>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info
-          label="User"
-          value={data.user_email || "—"}
+          label="Person"
+          value={userId ? personName(data.user_name) : "Unknown person"}
           link={userId ? `/admin/users/${userId}` : undefined}
         />
         <Info
-          label="Tenant"
-          value={data.restaurant_name || "—"}
+          label="Business"
+          value={data.restaurant_name || "No business"}
           link={tenantId ? `/admin/tenants/${tenantId}` : undefined}
         />
         <Info
-          label="Conversation"
-          value={data.conversation_id || "—"}
+          label="Chat"
+          value={data.conversation_id ? "Open the whole chat" : "Not part of a chat"}
           link={
             data.conversation_id
               ? `/admin/agent/conversations/${encodeURIComponent(data.conversation_id)}`
               : undefined
           }
         />
-        <Info label="Intent" value={data.interpreted_intent || "—"} />
-        <Info label="Capability" value={data.primary_capability || "—"} />
+        <Info label="What Miya understood" value={data.interpreted_intent || "Not recorded"} />
+        <Info label="Tool used" value={data.primary_capability || "None"} />
         <Info label="Version" value={data.deploy_version || "Not recorded"} />
         <Info
           label="Result"
@@ -97,21 +99,21 @@ export default function AgentTurnDetailPage() {
       </div>
 
       <section className={`${opsCard} p-5 space-y-3`}>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">User message</h3>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">What they wrote</h3>
         <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-          {data.input_text || "—"}
+          {data.input_text || "Nothing typed"}
         </p>
       </section>
 
       <section className={`${opsCard} p-5 space-y-3`}>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Agent response</h3>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">What Miya answered</h3>
         <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-          {data.response_text || "—"}
+          {data.response_text || "No answer"}
         </p>
         {data.user_thumbs_up !== null && data.user_thumbs_up !== undefined ? (
           <p className={`text-xs ${opsMuted}`}>
-            User feedback: {data.user_thumbs_up ? "👍" : "👎"}
-            {data.user_feedback_text ? ` — ${data.user_feedback_text}` : ""}
+            Their feedback: {data.user_thumbs_up ? "good answer" : "bad answer"}
+            {data.user_feedback_text ? `. ${data.user_feedback_text}` : ""}
           </p>
         ) : null}
       </section>
@@ -119,7 +121,7 @@ export default function AgentTurnDetailPage() {
       {executions.length > 0 ? (
         <section className={`${opsCard} p-5 space-y-4`}>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Capability executions ({executions.length})
+            Tools Miya used ({executions.length})
           </h3>
           {executions.map((cap) => (
             <div
@@ -129,14 +131,14 @@ export default function AgentTurnDetailPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-sm font-semibold">{cap.capability_name}</span>
                 {cap.execution_success ? (
-                  <span className={opsBadgeOk}>OK</span>
+                  <span className={opsBadgeOk}>Worked</span>
                 ) : cap.execution_success === false ? (
-                  <span className={opsBadgeDanger}>Fail</span>
+                  <span className={opsBadgeDanger}>Failed</span>
                 ) : null}
               </div>
               <p className={`text-xs ${opsMuted}`}>
-                Auth: {cap.authorization_result || "—"} · {Number(cap.total_ms) || 0}ms
-                {cap.execution_error_code ? ` · ${cap.execution_error_code}` : ""}
+                Permission: {cap.authorization_result || "not recorded"}, {duration(cap.total_ms)}
+                {cap.execution_error_code ? `, error ${cap.execution_error_code}` : ""}
               </p>
               {Object.keys(asRecord(cap.input_parameters)).length > 0 ? (
                 <pre className="text-xs overflow-x-auto rounded bg-slate-50 dark:bg-slate-950 p-2 text-slate-600 dark:text-slate-400">
@@ -150,7 +152,7 @@ export default function AgentTurnDetailPage() {
 
       {Object.keys(runMeta).length > 0 ? (
         <section className={`${opsCard} p-5 space-y-3`}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Run metadata</h3>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Technical details</h3>
           <pre className="text-xs overflow-x-auto rounded bg-slate-50 dark:bg-slate-950 p-3 text-slate-600 dark:text-slate-400">
             {JSON.stringify(runMeta, null, 2)}
           </pre>
@@ -163,7 +165,7 @@ export default function AgentTurnDetailPage() {
 function Info({ label, value, link }: { label: string; value: string; link?: string }) {
   return (
     <div className={`${opsCard} px-4 py-3`}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
         {label}
       </p>
       {link ? (

@@ -3,26 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { platformApi, type PlatformMe } from "@/lib/platformApi";
 import { KeyRound, Loader2, Unlock } from "lucide-react";
+import { when } from "@/lib/opsFormat";
+import { channelName, personName, plainWord } from "@/lib/opsPeople";
+import { OpsTable, Section } from "@/components/platform-admin/opsUi";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import UserBusinesses from "@/components/platform-admin/UserBusinesses";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
 import OpsDateRangeFilter from "@/components/platform-admin/OpsDateRangeFilter";
 import { dateRangeQueryParams } from "@/lib/opsDateRange";
-import {
-  opsBtnGhost,
-  opsBtnPrimary,
-  opsCard,
-  opsInput,
-  opsLink,
-  opsMuted,
-  opsPage,
-  opsRow,
-  opsSubtitle,
-  opsTableWrap,
-  opsTd,
-  opsTh,
-  opsTitle,
-} from "@/components/platform-admin/opsStyles";
+import { opsBtnGhost, opsBtnPrimary, opsCard, opsInput, opsLink, opsPage, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
 
 export default function UserDetailPage() {
   const { id = "" } = useParams();
@@ -117,7 +106,7 @@ export default function UserDetailPage() {
   if (isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
       </div>
     );
   }
@@ -131,7 +120,7 @@ export default function UserDetailPage() {
   if (data.is_platform_operator) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
       </div>
     );
   }
@@ -141,12 +130,12 @@ export default function UserDetailPage() {
 
   return (
     <div className={opsPage}>
-      <OpsBackNav to="/admin/users" label="Users" />
+      <OpsBackNav to="/admin/users" label="People" />
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className={opsTitle}>
-            {data.first_name} {data.last_name}
+            {personName(data.first_name, data.last_name)}
           </h2>
           <p className={opsSubtitle}>{data.email}</p>
         </div>
@@ -226,7 +215,7 @@ export default function UserDetailPage() {
             Min 8 characters with upper, lower, digit, and special character (for admin roles).
           </p>
           <label className="block space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               New password
             </span>
             <input
@@ -238,7 +227,7 @@ export default function UserDetailPage() {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               Confirm
             </span>
             <input
@@ -284,42 +273,23 @@ export default function UserDetailPage() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Info label="Role" value={data.role} />
-        <Info label="Phone" value={data.phone || "-"} />
-        <Info
-          label="Tenant"
-          value={data.restaurant_name || "-"}
-          link={data.restaurant ? `/admin/tenants/${data.restaurant}` : undefined}
-        />
-        <Info label="Active" value={data.is_active ? "Yes" : "No"} />
-        <Info
-          label="Locked"
-          value={
-            locked
-              ? `Yes${
-                  data.account_locked_until
-                    ? ` until ${new Date(data.account_locked_until).toLocaleString()}`
-                    : ""
-                }`
-              : "No"
-          }
-          tone={locked ? "danger" : undefined}
-        />
-        <Info
-          label="Failed login attempts"
-          value={String(data.failed_login_attempts ?? 0)}
-        />
-        <Info label="Platform ops (is_staff)" value={data.is_staff ? "Yes" : "No"} />
-        <Info label="Superuser" value={data.is_superuser ? "Yes" : "No"} />
-        <Info label="Created" value={new Date(data.created_at).toLocaleString()} />
+        <Info label="Business" value={data.restaurant_name || (data.is_platform_operator || data.is_staff ? "Mizan team" : "No business")}
+          link={data.restaurant ? `/admin/tenants/${data.restaurant}` : undefined} />
+        <Info label="Role" value={plainWord(data.role)} />
+        <Info label="Phone" value={data.phone || "Not given"} />
+        <Info label="Account" value={data.is_active ? "Active" : "Disabled"} />
+        <Info label="Sign-in" value={locked ? "Locked for 15 minutes after too many wrong passwords" : "Not locked"} tone={locked ? "danger" : undefined} />
+        <Info label="Wrong passwords, last 15 minutes" value={String(data.failed_login_attempts ?? 0)} />
+        <Info label="Can open this admin" value={data.is_platform_operator ? (data.is_superuser ? "Yes, as superuser" : "Yes") : "No"} />
+        <Info label="Joined" value={when(data.created_at)} />
       </div>
 
       <UserBusinesses userId={id} />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent activity</h3>
-          <Link to="/admin/audit" className={`text-xs ${opsLink}`}>All audit</Link>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Activity</h3>
+          <Link to="/admin/audit" className={`text-xs ${opsLink}`}>All admin activity</Link>
         </div>
         <OpsDateRangeFilter
           dateFrom={activityDateFrom}
@@ -331,90 +301,25 @@ export default function UserDetailPage() {
             setActivityDateTo(dateTo);
           }}
         />
-        <div className={opsTableWrap}>
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                <th className={opsTh}>When</th>
-                <th className={opsTh}>Action</th>
-                <th className={opsTh}>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(activity?.results || []).map((row) => (
-                <tr key={row.id} className={opsRow}>
-                  <td className={`${opsTd} whitespace-nowrap text-xs ${opsMuted}`}>
-                    {new Date(row.timestamp || row.created_at || "").toLocaleString()}
-                  </td>
-                  <td className={`${opsTd} font-mono text-xs`}>{row.action_type}</td>
-                  <td className={`${opsTd} max-w-md truncate`}>{row.description}</td>
-                </tr>
-              ))}
-              {(activity?.results || []).length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-slate-500">No activity</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-          <OpsPagination
-            page={activityPage}
-            pageSize={ACTIVITY_PAGE_SIZE}
-            total={activity?.count ?? 0}
-            onPageChange={setActivityPage}
-          />
-        </div>
+        <Section title="What this person did">
+          <OpsTable rows={activity?.results || []} rowKey={(row) => row.id} empty="Nothing in this period." columns={[
+            { head: "What", className: "md:max-w-lg", cell: (row) => <span className="line-clamp-2">{row.description || "No details"}</span> },
+            { head: "Action", cell: (row) => row.action_type === "agent_turn" ? "Asked Miya" : plainWord((row.action_type || "").replace(/[-.]/g, " ")) },
+            { head: "When", cell: (row) => when(row.timestamp || row.created_at) },
+          ]} />
+          <OpsPagination page={activityPage} pageSize={ACTIVITY_PAGE_SIZE} total={activity?.count ?? 0} onPageChange={setActivityPage} />
+        </Section>
       </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Agent conversations</h3>
-          <Link to={`/admin/agent/turns?user_id=${id}`} className={`text-xs ${opsLink}`}>
-            All turns
-          </Link>
-        </div>
-        <div className={opsTableWrap}>
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                <th className={opsTh}>When</th>
-                <th className={opsTh}>Channel</th>
-                <th className={opsTh}>Message</th>
-                <th className={opsTh}>Intent</th>
-                <th className={opsTh} />
-              </tr>
-            </thead>
-            <tbody>
-              {(agentTurns?.results || []).map((row) => (
-                <tr key={row.id} className={opsRow}>
-                  <td className={`${opsTd} whitespace-nowrap text-xs ${opsMuted}`}>
-                    {new Date(row.created_at).toLocaleString()}
-                  </td>
-                  <td className={`${opsTd} font-mono text-xs`}>{row.channel}</td>
-                  <td className={`${opsTd} max-w-[200px] truncate`}>{row.input_text}</td>
-                  <td className={`${opsTd} font-mono text-xs`}>{row.interpreted_intent || "—"}</td>
-                  <td className={opsTd}>
-                    <Link to={`/admin/agent/turns/${row.id}`} className={opsLink}>View</Link>
-                  </td>
-                </tr>
-              ))}
-              {(agentTurns?.results || []).length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                    No agent turns for this user
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-          <OpsPagination
-            page={turnsPage}
-            pageSize={TURNS_PAGE_SIZE}
-            total={agentTurns?.count ?? 0}
-            onPageChange={setTurnsPage}
-          />
-        </div>
-      </section>
+      <Section title="Chats with Miya" action={<Link to={`/admin/agent/turns?user_id=${id}`} className={opsLink}>All answers</Link>}>
+        <OpsTable rows={agentTurns?.results || []} rowKey={(row) => row.id} empty="This person has not written to Miya." columns={[
+          { head: "They wrote", className: "md:max-w-lg", cell: (row) => <span className="line-clamp-2">{row.input_text || "Nothing typed"}</span> },
+          { head: "Where", cell: (row) => channelName(row.channel) },
+          { head: "When", cell: (row) => when(row.created_at) },
+          { head: "Answer", right: true, cell: (row) => <Link to={`/admin/agent/turns/${row.id}`} className={opsLink}>Details</Link> },
+        ]} />
+        <OpsPagination page={turnsPage} pageSize={TURNS_PAGE_SIZE} total={agentTurns?.count ?? 0} onPageChange={setTurnsPage} />
+      </Section>
     </div>
   );
 }
@@ -438,7 +343,7 @@ function Info({
           : ""
       }`}
     >
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
         {label}
       </p>
       {link ? (

@@ -314,7 +314,8 @@ const App = () => {
               {/* Platform ops - own login on /admin (not restaurant /auth) */}
               <Route path="/admin" element={<PlatformAdminGate />}>
                 <Route element={<PlatformAdminLayout />}>
-                  <Route index element={<PlatformTodayPage />} />
+                  <Route index element={<PlatformTodayPage key="business" side="business" />} />
+                  <Route path="technology" element={<PlatformTodayPage key="technology" side="technology" />} />
                   <Route path="tenants" element={<PlatformTenantsPage />} />
                   <Route path="tenants/:id" element={<PlatformTenantDetailPage />} />
                   <Route path="agencies" element={<PlatformAgenciesPage />} />

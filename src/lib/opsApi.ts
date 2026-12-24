@@ -45,7 +45,7 @@ export type Service = {
 
 export type Today = Stamp & {
   alerts: OpsAlert[];
-  billing_todo: { id: string; title: string; created_at: string; restaurant_id: string | null }[];
+  billing_todo: { id: string; title: string; created_at: string; restaurant_id: string | null; restaurant_name?: string }[];
   billing_todo_count: number;
   money: Revenue;
   customers: {
