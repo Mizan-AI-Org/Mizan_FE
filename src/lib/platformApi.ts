@@ -9,7 +9,7 @@ function authHeaders(): HeadersInit {
   };
 }
 
-async function platformFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function platformFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}/platform${path}`, {
     ...init,
     headers: { ...authHeaders(), ...(init?.headers || {}) },
@@ -500,7 +500,6 @@ export type PlatformWhatsAppTestResult = {
 
 export const platformApi = {
   me: () => platformFetch<PlatformMe>("/me/"),
-  overview: () => platformFetch<PlatformOverview>("/overview/"),
   tenants: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params || {}).toString();
     return platformFetch<Paginated<PlatformTenant>>(`/tenants/${qs ? `?${qs}` : ""}`);
@@ -620,7 +619,6 @@ export const platformApi = {
       method: "POST",
       body: JSON.stringify({ action: "custom_invoice", ...body }),
     }),
-  health: () => platformFetch<PlatformHealth>("/health/"),
   audit: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params || {}).toString();
     return platformFetch<Paginated<PlatformAuditRow>>(`/audit/${qs ? `?${qs}` : ""}`);
@@ -665,10 +663,6 @@ export const platformApi = {
       method: "POST",
       body: JSON.stringify({ segments }),
     }),
-  agentMetrics: (params?: Record<string, string>) => {
-    const qs = new URLSearchParams(params || {}).toString();
-    return platformFetch<PlatformAgentMetrics>(`/agent/metrics/${qs ? `?${qs}` : ""}`);
-  },
   userActivity: (userId: string, params?: Record<string, string>) => {
     const qs = new URLSearchParams(params || {}).toString();
     return platformFetch<Paginated<PlatformAuditRow> & { user_id: string; user_email: string }>(

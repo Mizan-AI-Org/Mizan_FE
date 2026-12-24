@@ -22,8 +22,8 @@ export default function OpsDateRangeFilter({ dateFrom, dateTo, onChange, classNa
   const today = localIsoDate();
 
   return (
-    <div className={cn("flex flex-wrap items-end gap-2", className)}>
-      <div className="flex items-center gap-2">
+    <div className={cn("flex min-w-0 max-w-full flex-wrap items-end gap-2", className)}>
+      <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
         <CalendarRange className="hidden h-4 w-4 text-slate-400 sm:block" aria-hidden />
         <label className="sr-only" htmlFor="ops-date-from">
           From date
@@ -34,7 +34,7 @@ export default function OpsDateRangeFilter({ dateFrom, dateTo, onChange, classNa
           value={dateFrom}
           max={dateTo || today}
           onChange={(event) => onChange({ dateFrom: event.target.value, dateTo })}
-          className={`${opsInput} w-[10.5rem]`}
+          className={`${opsInput} w-0 min-w-0 flex-1 sm:w-[10.5rem] sm:flex-none`}
           aria-label="From date"
         />
         <span className={opsMuted}>to</span>
@@ -48,7 +48,7 @@ export default function OpsDateRangeFilter({ dateFrom, dateTo, onChange, classNa
           min={dateFrom || undefined}
           max={today}
           onChange={(event) => onChange({ dateFrom, dateTo: event.target.value })}
-          className={`${opsInput} w-[10.5rem]`}
+          className={`${opsInput} w-0 min-w-0 flex-1 sm:w-[10.5rem] sm:flex-none`}
           aria-label="To date"
         />
       </div>

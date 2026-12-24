@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import TenantSnapshot from "@/components/platform-admin/TenantSnapshot";
 import TenantModuleBilling from "@/components/platform-admin/TenantModuleBilling";
 import TenantAgencyStatus from "@/components/platform-admin/TenantAgencyStatus";
 import { platformApi } from "@/lib/platformApi";
@@ -50,6 +51,9 @@ export default function TenantDetailPage() {
       setOkMsg(suspended ? "Tenant suspended." : "Tenant unsuspended.");
       qc.invalidateQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
+      qc.invalidateQueries({ queryKey: ["ops-tenants"] });
+      qc.invalidateQueries({ queryKey: ["ops-tenant", id] });
+      qc.invalidateQueries({ queryKey: ["ops-today"] });
     },
     onError: (e: Error) => {
       setOkMsg(null);
@@ -69,6 +73,9 @@ export default function TenantDetailPage() {
       );
       qc.invalidateQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
+      qc.invalidateQueries({ queryKey: ["ops-tenants"] });
+      qc.invalidateQueries({ queryKey: ["ops-tenant", id] });
+      qc.invalidateQueries({ queryKey: ["ops-today"] });
       qc.invalidateQueries({ queryKey: ["platform-users"] });
     },
     onError: (e: Error) => {
@@ -85,6 +92,9 @@ export default function TenantDetailPage() {
       setPurgeConfirmName("");
       qc.removeQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
+      qc.invalidateQueries({ queryKey: ["ops-tenants"] });
+      qc.invalidateQueries({ queryKey: ["ops-tenant", id] });
+      qc.invalidateQueries({ queryKey: ["ops-today"] });
       qc.invalidateQueries({ queryKey: ["platform-users"] });
       qc.invalidateQueries({ queryKey: ["platform-overview"] });
       window.location.replace("/admin/tenants");
@@ -106,6 +116,7 @@ export default function TenantDetailPage() {
       qc.removeQueries({ queryKey: ["platform-users"] });
       qc.removeQueries({ queryKey: ["platform-subscriptions"] });
       qc.removeQueries({ queryKey: ["platform-overview"] });
+      qc.removeQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("ops-") });
       qc.removeQueries({ queryKey: ["platform-audit"] });
       qc.removeQueries({ queryKey: ["platform-operators"] });
       qc.removeQueries({ queryKey: ["platform-health"] });
@@ -301,7 +312,6 @@ export default function TenantDetailPage() {
         <Info label="Currency" value={data.currency || "-"} />
         <Info label="Timezone" value={data.timezone || "-"} />
         <Info label="POS" value={data.pos_provider || "-"} />
-        <Info label="Staff count" value={String(data.staff_count)} />
         <Info
           label="Onboarding"
           value={data.onboarding_done ? "Complete" : "Incomplete"}
@@ -318,23 +328,9 @@ export default function TenantDetailPage() {
         <Info label="Address" value={data.address || "-"} />
       </div>
 
+      <TenantSnapshot id={id} />
       <TenantModuleBilling restaurantId={id} />
       <TenantAgencyStatus tenantId={id} restaurantType={data?.restaurant_type} />
-
-      {(data.locations || []).length > 0 ? (
-        <section className={`${opsCard} p-5`}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Locations</h3>
-          <ul className="mt-3 space-y-1 text-sm text-slate-600 dark:text-slate-300">
-            {data.locations!.map((loc) => (
-              <li key={loc.id}>
-                {loc.name}
-                {loc.is_primary ? " · primary" : ""}
-                {!loc.is_active ? " · inactive" : ""}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
 
       {staff.length > 0 ? (
         <section>
@@ -376,7 +372,7 @@ export default function TenantDetailPage() {
       {audit.length > 0 ? (
         <section>
           <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
-            Recent activity
+            Latest answers from Miya
           </h3>
           <div className={opsTableWrap}>
             <table className="w-full text-left">
