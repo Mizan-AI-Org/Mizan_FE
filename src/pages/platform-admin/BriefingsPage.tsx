@@ -1,49 +1,23 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ChevronDown, Loader2, Search, Sunrise } from "lucide-react";
+import { ChevronDown, Moon, Sunrise } from "lucide-react";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
-import {
-  dateRangeQueryParams,
-  rangeForWindowPreset,
-  type OpsWindowPreset,
-} from "@/lib/opsDateRange";
+import { dateRangeQueryParams, rangeForWindowPreset, type OpsWindowPreset } from "@/lib/opsDateRange";
+import { dayLabel, plural } from "@/lib/opsFormat";
+import { channelName, personName, plainWord } from "@/lib/opsPeople";
 import { platformApi, type PlatformBriefing, type PlatformBriefingRecipient } from "@/lib/platformApi";
 import { cn } from "@/lib/utils";
-import {
-  opsBadgeDanger,
-  opsBadgeOk,
-  opsBadgeWarn,
-  opsBtnPrimary,
-  opsCard,
-  opsInput,
-  opsLink,
-  opsMuted,
-  opsPage,
-  opsSubtitle,
-  opsTitle,
-} from "@/components/platform-admin/opsStyles";
+import { Choice, PageHeader, PageState, SearchBox, Section, Status, WINDOWS, opsWide } from "@/components/platform-admin/opsUi";
+import { opsInput, opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
 
 const PAGE_SIZE = 25;
 
-function roleLabel(role: string) {
-  if (role === "OWNER") return "Owner";
-  if (role === "MANAGER") return "Manager";
-  if (role === "ADMIN") return "Admin";
-  if (role === "SUPER_ADMIN") return "Super Admin";
-  return role || "Recipient";
-}
-
-function statusBadge(status: string) {
-  if (status === "sent") return <span className={opsBadgeOk}>Sent</span>;
-  if (status === "no_recipients") return <span className={opsBadgeWarn}>No recipients</span>;
-  return <span className={opsBadgeDanger}>{status.replace(/_/g, " ")}</span>;
-}
-
-function channelLabel(channel: string) {
-  if (channel === "whatsapp") return "WhatsApp";
-  if (channel === "in_app") return "In-app";
-  return channel;
+function SendStatus({ status }: { status: string }) {
+  if (status === "sent") return <Status tone="ok">Sent</Status>;
+  if (status === "no_recipients") return <Status tone="warn">Nobody to send it to</Status>;
+  if (status === "generate_failed") return <Status tone="bad">Could not be written</Status>;
+  return <Status tone="bad">{plainWord(status)}</Status>;
 }
 
 function audienceLine(row: PlatformBriefing) {
@@ -54,97 +28,61 @@ function audienceLine(row: PlatformBriefing) {
   if (row.admin_count) parts.push(`${row.admin_count} admin${row.admin_count === 1 ? "" : "s"}`);
   if (row.owner_count) parts.push(`${row.owner_count} owner${row.owner_count === 1 ? "" : "s"}`);
   if (row.manager_count) parts.push(`${row.manager_count} manager${row.manager_count === 1 ? "" : "s"}`);
-  return parts.join(" · ") || "No leadership recipients";
+  return parts.join(", ") || "Nobody received it";
 }
 
 function RecipientRow({ person }: { person: PlatformBriefingRecipient }) {
-  const channels = Object.entries(person.channels || {});
+  const name = personName(person.name);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+    <li className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-t-0 dark:border-slate-800">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-          {person.name || person.email || "Unknown recipient"}
-        </p>
-        <p className={opsMuted}>
-          {roleLabel(person.role)}
-          {person.email ? ` · ${person.email}` : ""}
-        </p>
+        {person.user_id ? <Link to={`/admin/users/${person.user_id}`} className={opsLink}>{name}</Link> : name}
+        <p className={opsMuted}>{plainWord(person.role)}</p>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {channels.map(([channel, outcome]) => (
-          <span
-            key={channel}
-            className={outcome === "sent" || outcome === "SENT" ? opsBadgeOk : opsBadgeDanger}
-          >
-            {channelLabel(channel)} {outcome}
-          </span>
+        {Object.entries(person.channels || {}).map(([channel, outcome]) => (
+          <Status key={channel} tone={outcome.toLowerCase() === "sent" ? "ok" : "bad"}>{channelName(channel)}: {outcome.toLowerCase().replace(/_/g, " ")}</Status>
         ))}
       </div>
     </li>
   );
 }
 
-function BriefingCard({ row }: { row: PlatformBriefing }) {
+function BriefingRow({ row }: { row: PlatformBriefing }) {
   const [open, setOpen] = useState(false);
+  const Icon = row.kind === "evening" ? Moon : Sunrise;
   const preview = (row.body || row.error || "").replace(/\s+/g, " ").trim();
-
   return (
-    <article className={opsCard}>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-start gap-3 px-4 py-4 text-left"
-        aria-expanded={open}
-      >
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-          <Sunrise className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-slate-900 dark:text-white">{row.kind_label}</span>
-            {statusBadge(row.status)}
-            <span className={opsMuted}>{row.local_date || "—"}</span>
-          </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
-            <Link
-              to={`/admin/tenants/${row.restaurant_id}`}
-              className={opsLink}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {row.restaurant_name || "Tenant"}
-            </Link>
-            <span className={opsMuted}>{audienceLine(row)}</span>
-          </span>
-          {preview ? (
-            <span className="mt-2 block truncate text-sm text-slate-500 dark:text-slate-400">{preview}</span>
-          ) : (
-            <span className="mt-2 block text-sm text-slate-400">No message text stored for this send.</span>
-          )}
-        </span>
-        <ChevronDown className={cn("mt-1 h-4 w-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")} />
-      </button>
+    <li className="border-t border-slate-100 py-4 first:border-t-0 dark:border-slate-800">
+      <div className="flex items-start gap-3">
+        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link to={`/admin/tenants/${row.restaurant_id}`} className={opsLink}>{row.restaurant_name || "Business without a name"}</Link>
+            <SendStatus status={row.status} />
+          </div>
+          <p className={cn(opsMuted, "mt-1")}>{row.kind_label}, {row.local_date ? dayLabel(row.local_date) : "no date"}. {audienceLine(row)}.</p>
+          {open ? null : <p className="mt-2 line-clamp-1 text-sm text-slate-600 dark:text-slate-300">{preview || "The text was not kept."}</p>}
+        </div>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-[var(--ops-ink)] hover:underline">
+          {open ? "Close" : "Read"}<ChevronDown className={cn("h-4 w-4", open && "rotate-180")} aria-hidden />
+        </button>
+      </div>
       {open ? (
-        <div className="space-y-4 border-t border-slate-100 px-4 py-4 dark:border-slate-800">
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-800 dark:text-slate-100">
-            {row.body || row.error || "The text of this briefing was not stored."}
-          </pre>
+        <div className="mt-3 space-y-4 sm:pl-8">
+          <p className="max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+            {row.body || row.error || "The text of this briefing was not kept."}
+          </p>
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-              Sent to
-            </p>
-            {row.recipients.length ? (
-              <ul className="space-y-2">
-                {row.recipients.map((person) => (
-                  <RecipientRow key={`${person.user_id}-${person.role}`} person={person} />
-                ))}
-              </ul>
-            ) : (
-              <p className={opsMuted}>No leadership deliveries recorded.</p>
-            )}
+            <h4 className="mb-1 text-sm font-semibold text-slate-900 dark:text-white">Sent to</h4>
+            {row.recipients.length
+              ? <ul>{row.recipients.map((person) => <RecipientRow key={`${person.user_id}-${person.role}`} person={person} />)}</ul>
+              : <p className={opsMuted}>Nobody.</p>}
           </div>
         </div>
       ) : null}
-    </article>
+    </li>
   );
 }
 
@@ -152,125 +90,39 @@ export default function BriefingsPage() {
   const [kind, setKind] = useState("");
   const [role, setRole] = useState("");
   const [q, setQ] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const [windowPreset, setWindowPreset] = useState<OpsWindowPreset>("");
+  const [span, setSpan] = useState<OpsWindowPreset>("");
   const [page, setPage] = useState(1);
-
-  const { dateFrom, dateTo } = rangeForWindowPreset(windowPreset);
-
-  const { data, isLoading, error, isFetching } = useQuery({
-    queryKey: ["platform-briefings", kind, role, submitted, windowPreset, page],
-    queryFn: () =>
-      platformApi.briefings({
-        ...(kind ? { kind } : {}),
-        ...(role ? { role } : {}),
-        ...(submitted ? { q: submitted } : {}),
-        ...dateRangeQueryParams(dateFrom, dateTo),
-        page: String(page),
-        page_size: String(PAGE_SIZE),
-      }),
+  const { dateFrom, dateTo } = rangeForWindowPreset(span);
+  const { data: d, error, isFetching, refetch } = useQuery({
+    queryKey: ["platform-briefings", kind, role, q, span, page],
+    queryFn: () => platformApi.briefings({
+      ...(kind ? { kind } : {}), ...(role ? { role } : {}), ...(q ? { q } : {}), ...dateRangeQueryParams(dateFrom, dateTo),
+      page: String(page), page_size: String(PAGE_SIZE),
+    }),
+    placeholderData: (old) => old,
   });
-
+  if (!d || error) return <div className={opsWide}><PageState error={error} onRetry={refetch} /></div>;
   return (
-    <div className={opsPage}>
-      <header className="space-y-4">
-        <div>
-          <h2 className={opsTitle}>Briefings</h2>
-          <p className={opsSubtitle}>
-            Daily morning briefings and evening debriefings for super admins, admins, managers, and owners
-            {typeof data?.count === "number" ? ` · ${data.count}` : ""}
-          </p>
-        </div>
-        <form
-          className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setPage(1);
-            setSubmitted(q.trim());
-          }}
-        >
-          <select
-            value={windowPreset}
-            onChange={(event) => {
-              setPage(1);
-              setWindowPreset(event.target.value as OpsWindowPreset);
-            }}
-            className={`${opsInput} w-auto shrink-0`}
-            aria-label="Date range"
-          >
-            <option value="">All time</option>
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
+    <div className={opsWide}>
+      <PageHeader title="Briefings">The morning and evening summaries Mizan sends to owners and managers.</PageHeader>
+      <Section title={plural(d.count, "briefing")} action={
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox label="Search briefings" placeholder="Business or words in the text" onSearch={(words) => { setQ(words); setPage(1); }} />
+          <Choice<OpsWindowPreset> label="Period" value={span} onChange={(v) => { setSpan(v); setPage(1); }} options={[...WINDOWS]} />
+          <select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }} className={opsInput} aria-label="Morning or evening">
+            <option value="">Morning and evening</option><option value="morning">Morning</option><option value="evening">Evening</option>
           </select>
-          <select
-            value={kind}
-            onChange={(event) => {
-              setPage(1);
-              setKind(event.target.value);
-            }}
-            className={`${opsInput} w-auto shrink-0`}
-            aria-label="Briefing kind"
-          >
-            <option value="">All kinds</option>
-            <option value="morning">Morning briefings</option>
-            <option value="evening">Evening debriefings</option>
+          <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className={opsInput} aria-label="Sent to">
+            <option value="">Everyone</option><option value="SUPER_ADMIN">Super admins</option><option value="ADMIN">Admins</option>
+            <option value="OWNER">Owners</option><option value="MANAGER">Managers</option>
           </select>
-          <select
-            value={role}
-            onChange={(event) => {
-              setPage(1);
-              setRole(event.target.value);
-            }}
-            className={`${opsInput} w-auto shrink-0`}
-            aria-label="Recipient role"
-          >
-            <option value="">All roles</option>
-            <option value="SUPER_ADMIN">Super admins</option>
-            <option value="ADMIN">Admins</option>
-            <option value="OWNER">Owners</option>
-            <option value="MANAGER">Managers</option>
-          </select>
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-              placeholder="Tenant or briefing text…"
-              className={`${opsInput} w-full min-w-[10rem] max-w-md pl-9`}
-            />
-          </div>
-          <button type="submit" className={`${opsBtnPrimary} shrink-0`}>
-            Search
-          </button>
-        </form>
-      </header>
-
-      {isLoading ? (
-        <div className="flex h-40 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
         </div>
-      ) : error ? (
-        <p className="text-rose-600 dark:text-rose-400">{(error as Error).message}</p>
-      ) : (
-        <div className={cn("space-y-3", isFetching && "opacity-60")}>
-          {(data?.results || []).map((row) => (
-            <BriefingCard key={row.id} row={row} />
-          ))}
-          {(data?.results || []).length === 0 ? (
-            <div className={`${opsCard} px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>
-              No sent morning briefings or evening debriefings match this filter.
-            </div>
-          ) : null}
-          <OpsPagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={data?.count ?? 0}
-            onPageChange={setPage}
-            className="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-          />
-        </div>
-      )}
+      }>
+        {d.results.length
+          ? <ul className={cn(isFetching && "opacity-60")}>{d.results.map((row) => <BriefingRow key={row.id} row={row} />)}</ul>
+          : <p className="px-1 py-6 text-center text-sm text-slate-500 dark:text-slate-400">No briefing matches.</p>}
+        <OpsPagination page={page} pageSize={PAGE_SIZE} total={d.count} onPageChange={setPage} />
+      </Section>
     </div>
   );
 }

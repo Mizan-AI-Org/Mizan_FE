@@ -1,8 +1,10 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Camera, ExternalLink } from "lucide-react";
+import { Camera } from "lucide-react";
 import type { PlatformAgentTurn } from "@/lib/platformApi";
 import { parseOpsUserMessage } from "@/lib/opsConversationMessage";
+import { when } from "@/lib/opsFormat";
+import { personName } from "@/lib/opsPeople";
 import { cn } from "@/lib/utils";
 import { opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
 
@@ -24,7 +26,7 @@ function displayText(
 ): { body: string; translated: boolean; sourceLanguage?: string } {
   const trimmed = (original || "").trim();
   if (!trimmed) {
-    return { body: "—", translated: false };
+    return { body: "Nothing written", translated: false };
   }
   if (viewMode === "english") {
     const hit = translations[id];
@@ -64,7 +66,7 @@ function PhotoUserBubble({ parsed }: { parsed: Extract<ReturnType<typeof parseOp
         <dl className="grid gap-1.5 text-sm">
           {rows.map((row) => (
             <div key={row.label}>
-              <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{row.label}</dt>
+              <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{row.label}</dt>
               <dd className="text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{row.value}</dd>
             </div>
           ))}
@@ -98,8 +100,8 @@ function UserBubble({
   return (
     <div className="flex justify-end">
       <div className="max-w-[min(100%,42rem)] rounded-2xl rounded-br-md border border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/90 px-4 py-3 shadow-sm">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-          User
+        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+          They wrote
           {translated && sourceLanguage && sourceLanguage !== "en" ? (
             <span className="ml-2 font-normal normal-case text-slate-400">from {sourceLanguage}</span>
           ) : null}
@@ -139,14 +141,14 @@ function AgentBubble({
           "max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border px-4 py-3 shadow-sm",
           failed
             ? "border-rose-200 dark:border-rose-900/50 bg-rose-50/80 dark:bg-rose-950/30"
-            : "border-emerald-200/80 dark:border-emerald-900/40 bg-emerald-50/60 dark:bg-emerald-950/25",
+            : "border-transparent bg-[var(--ops-soft)]",
         )}
       >
         <div className="flex flex-wrap items-center gap-2 mb-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-            Agent
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Miya
             {translated && sourceLanguage && sourceLanguage !== "en" ? (
-              <span className="ml-2 font-normal normal-case text-emerald-600/80 dark:text-emerald-500/80">
+              <span className="ml-2 font-normal normal-case text-slate-500 dark:text-slate-400">
                 from {sourceLanguage}
               </span>
             ) : null}
@@ -157,7 +159,7 @@ function AgentBubble({
             </span>
           ) : null}
           {failed ? (
-            <span className="rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
+            <span className="rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
               Failed
             </span>
           ) : null}
@@ -172,28 +174,12 @@ export default function AgentConversationThread({ turns, viewMode, translations 
   return (
     <div className="space-y-8">
       {turns.map((turn, index) => {
-        const when = turn.created_at ? new Date(turn.created_at).toLocaleString() : "—";
         return (
-          <section key={turn.id} className="space-y-3" aria-label={`Turn ${index + 1}`}>
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-              <span className={`text-xs font-medium ${opsMuted}`}>Turn {index + 1}</span>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-600">·</span>
-              <time className={`text-xs ${opsMuted}`} dateTime={turn.created_at}>
-                {when}
-              </time>
-              {turn.user_email ? (
-                <>
-                  <span className="hidden sm:inline text-slate-300 dark:text-slate-600">·</span>
-                  <span className={`text-xs ${opsMuted}`}>{turn.user_email}</span>
-                </>
-              ) : null}
-              <Link
-                to={`/admin/agent/turns/${turn.id}`}
-                className={cn(opsLink, "ml-auto inline-flex items-center gap-1 text-xs")}
-              >
-                Inspect turn
-                <ExternalLink className="h-3 w-3" aria-hidden />
-              </Link>
+          <section key={turn.id} className="space-y-3" aria-label={`Message ${index + 1}`}>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">{personName(turn.user_name)}</span>
+              <time className={`text-xs ${opsMuted}`} dateTime={turn.created_at}>{when(turn.created_at)}</time>
+              <Link to={`/admin/agent/turns/${turn.id}`} className={cn(opsLink, "ml-auto text-xs")}>Details</Link>
             </div>
             <UserBubble turn={turn} viewMode={viewMode} translations={translations} />
             <AgentBubble turn={turn} viewMode={viewMode} translations={translations} />

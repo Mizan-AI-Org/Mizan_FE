@@ -27,7 +27,7 @@ function MessageText({ id }: { id: string }) {
   return (
     <div className="max-w-sm text-left">
       <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800">{data.body || "The text is no longer kept."}</p>
-      <button type="button" className="mt-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => setOpen(false)}>Hide</button>
+      <button type="button" className="mt-1 text-xs font-semibold text-[var(--ops-ink)] hover:underline" onClick={() => setOpen(false)}>Hide</button>
     </div>
   );
 }

@@ -55,8 +55,8 @@ function CustomInvoiceForm({ restaurantId, onDone }: { restaurantId: string; onD
                  onChange={(e) => set(i, { label: e.target.value })} aria-label="Description" />
           <input className={opsInput} type="number" min={1} value={line.quantity}
                  onChange={(e) => set(i, { quantity: e.target.value })} aria-label="Quantity" />
-          <input className={opsInput} type="number" min={0} placeholder="Unit HT" value={line.unitPrice}
-                 onChange={(e) => set(i, { unitPrice: e.target.value })} aria-label="Unit price HT" />
+          <input className={opsInput} type="number" min={0} placeholder="Price before tax" value={line.unitPrice}
+                 onChange={(e) => set(i, { unitPrice: e.target.value })} aria-label="Price before tax" />
           <button type="button" className={opsBtnGhost} aria-label="Remove line" disabled={lines.length === 1}
                   onClick={() => setLines(lines.filter((_, j) => j !== i))}>
             <Trash2 className="h-4 w-4" />
@@ -75,7 +75,7 @@ function CustomInvoiceForm({ restaurantId, onDone }: { restaurantId: string; onD
           <span className="block font-semibold">Note on the invoice (optional)</span>
           <input className={`${opsInput} w-full`} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
-        <p className="text-sm font-semibold tabular-nums">{money(subtotal)} HT</p>
+        <p className="text-sm font-semibold tabular-nums">{money(subtotal)} before tax</p>
         <button type="button" className={opsBtnPrimary} disabled={create.isPending || subtotal <= 0} onClick={() => create.mutate()}>
           {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Issue and send
@@ -102,8 +102,8 @@ function InvoiceLine({ inv, restaurantId }: { inv: BillingInvoiceRow; restaurant
     <li className="space-y-2 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-mono">{inv.number}</span>
-        <span className={opsMuted}>{inv.kind === "custom" ? inv.lines[0]?.label : `${fmtDate(inv.periodStart)} → ${fmtDate(inv.periodEnd)}`}</span>
-        <span className="font-semibold tabular-nums">{money(inv.total, inv.currency)} TTC</span>
+        <span className={opsMuted}>{inv.kind === "custom" ? inv.lines[0]?.label : `${fmtDate(inv.periodStart)} to ${fmtDate(inv.periodEnd)}`}</span>
+        <span className="font-semibold tabular-nums">{money(inv.total, inv.currency)} with tax</span>
         <span className={badge}>{inv.status === "open" ? (inv.reportedAt ? "payment reported" : inv.overdue ? "overdue" : "open") : inv.status}</span>
       </div>
       {inv.status === "open" ? (
@@ -147,11 +147,11 @@ export default function TenantModuleBilling({ restaurantId }: { restaurantId: st
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Billing</h3>
-          <p className={`mt-0.5 text-xs ${opsMuted}`}>Platform fee + modules + extra locations, HT. Invoices are paid by bank transfer.</p>
+          <p className={`mt-0.5 text-xs ${opsMuted}`}>Platform fee, modules and extra locations, before tax. Invoices are paid by bank transfer.</p>
         </div>
-        <Link to="/admin/billing" className={`text-xs ${opsLink}`}>All invoices →</Link>
+        <Link to="/admin/billing" className={`text-xs ${opsLink}`}>All invoices</Link>
       </div>
-      {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[#00C853]" /> : null}
+      {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[var(--ops-ink)]" /> : null}
       {error ? <p className="text-sm text-rose-600">{(error as Error).message}</p> : null}
       {data ? (
         <div className="space-y-4">
@@ -159,10 +159,10 @@ export default function TenantModuleBilling({ restaurantId }: { restaurantId: st
             <span className={STATE_BADGE[data.state] || opsBadgeWarn}>{data.state.replace("_", " ")}</span>
             {!data.moduleBilling ? <span className={opsBadgeWarn}>invoiced manually</span> : null}
             <span className="font-semibold tabular-nums">
-              {money(data.monthly.monthlyTotal, data.current.currency)} HT / month
+              {money(data.monthly.monthlyTotal, data.current.currency)} a month, before tax
             </span>
             <span className={`tabular-nums ${opsMuted}`}>
-              ({money(data.current.totalTtc ?? data.current.total, data.current.currency)} TTC per {data.interval === "year" ? "year" : "month"})
+              ({money(data.current.totalTtc ?? data.current.total, data.current.currency)} with tax per {data.interval === "year" ? "year" : "month"})
             </span>
             {data.balanceDue ? <span className={opsBadgeDanger}>{money(data.balanceDue)} due</span> : null}
             {data.trialDaysLeft !== null ? <span className={opsMuted}>trial: {data.trialDaysLeft} days left</span> : null}

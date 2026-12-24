@@ -38,8 +38,10 @@ export function verdicts(d: Today): Verdict[] {
 
   const t = miya["24h"];
   const miyaAlerts = open("miya", "cost");
+  const down = d.alerts.find((a) => a.title === "Miya is not working") || system.services.find((s) => s.name === "Miya" && s.status === "down");
   out.push(
-    miyaAlerts.length ? { area: "Miya", tone: miyaAlerts.some((a) => a.severity === "critical") ? "bad" : "warn", word: "Problem", reason: miyaAlerts[0].title, to: miyaAlerts[0].link }
+    down ? { area: "Miya", tone: "bad", word: "Down", reason: "Miya is not answering anyone", to: "/admin/health" }
+    : miyaAlerts.length ? { area: "Miya", tone: miyaAlerts.some((a) => a.severity === "critical") ? "bad" : "warn", word: "Problem", reason: miyaAlerts[0].title, to: miyaAlerts[0].link }
     : !t.turns ? { area: "Miya", tone: "unknown", word: "Not used", reason: "Nobody wrote to Miya in 24 hours", to: "/admin/agent/quality" }
     : t.failed ? { area: "Miya", tone: "warn", word: "Some failed", reason: `${count(t.failed)} of ${count(t.turns)} answers failed in 24 hours`, to: "/admin/agent/errors" }
     : { area: "Miya", tone: "ok", word: "Good", reason: `${plural(t.turns, "answer")} in 24 hours, none failed`, to: "/admin/agent/quality" },

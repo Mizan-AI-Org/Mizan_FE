@@ -35,7 +35,7 @@ export default function TenantAgencyStatus({ tenantId, restaurantType }: { tenan
           </p>
           <div className="flex flex-wrap gap-2">
             <Link to={`/admin/agencies/${tenantId}`} className={opsLink}>
-              Connected restaurants →
+              Connected businesses
             </Link>
             <button type="button" className={opsBtnGhost} disabled={demote.isPending} onClick={() => demote.mutate()}>
               Remove agency status
@@ -46,7 +46,7 @@ export default function TenantAgencyStatus({ tenantId, restaurantType }: { tenan
       ) : (
         <>
           <p className={opsMuted}>
-            Make this tenant an agency to connect the restaurants it looks after. It keeps everything it has today and
+            Make this business an agency to connect the businesses it looks after. It keeps everything it has today and
             gets a Jobs board for the issues they report.
           </p>
           <button type="button" className={opsBtnPrimary} disabled={promote.isPending} onClick={() => promote.mutate()}>

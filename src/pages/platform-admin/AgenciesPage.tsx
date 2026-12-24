@@ -1,123 +1,39 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { Loader2, Plus, Search, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
+import { count, plural } from "@/lib/opsFormat";
+import { NO_NAME, personName } from "@/lib/opsPeople";
 import { platformApi } from "@/lib/platformApi";
-import {
-  opsBadgeDanger,
-  opsBadgeOk,
-  opsBtnGhost,
-  opsBtnPrimary,
-  opsCard,
-  opsInput,
-  opsLink,
-  opsMuted,
-  opsPage,
-  opsRow,
-  opsSubtitle,
-  opsTableWrap,
-  opsTd,
-  opsTh,
-  opsTitle,
-} from "@/components/platform-admin/opsStyles";
+import { OpsTable, PageHeader, PageState, SearchBox, Section, Status, opsWide } from "@/components/platform-admin/opsUi";
+import { opsBtnGhost, opsBtnPrimary, opsCard, opsInput, opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
 
 /** Facility agencies: tenants with agency status. Promote a tenant here (or on its tenant page); connect
  * restaurants on its page. Miya routes incidents to the agency. */
 export default function AgenciesPage() {
   const [q, setQ] = useState("");
-  const [submitted, setSubmitted] = useState("");
   const [creating, setCreating] = useState(false);
-  const { data, isLoading, error, isFetching } = useQuery({
-    queryKey: ["platform-agencies", submitted],
-    queryFn: () => platformApi.agencies(submitted),
+  const { data: d, error, isFetching, refetch } = useQuery({
+    queryKey: ["platform-agencies", q], queryFn: () => platformApi.agencies(q), placeholderData: (old) => old,
   });
-  const rows = data?.results || [];
-
+  if (!d || error) return <div className={opsWide}><PageState error={error} onRetry={refetch} /></div>;
   return (
-    <div className={opsPage}>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className={opsTitle}>Agencies</h2>
-          <p className={opsSubtitle}>
-            Facility agencies and the restaurants they look after ({data?.count ?? "…"})
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSubmitted(q.trim());
-            }}
-          >
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search name, email…"
-                className={`${opsInput} w-56 pl-9`}
-              />
-            </div>
-          </form>
-          <button type="button" className={opsBtnPrimary} onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" /> Make a tenant an agency
-          </button>
-        </div>
-      </header>
-
+    <div className={opsWide}>
+      <PageHeader title="Agencies" actions={
+        <button type="button" className={opsBtnPrimary} onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Make a business an agency</button>
+      }>
+        Maintenance agencies and the businesses they look after.
+      </PageHeader>
       {creating ? <PromoteTenant onClose={() => setCreating(false)} /> : null}
-
-      {isLoading ? (
-        <div className="flex h-40 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
-        </div>
-      ) : error ? (
-        <p className="text-rose-600 dark:text-rose-400">{(error as Error).message}</p>
-      ) : (
-        <div className={opsTableWrap}>
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                <th className={opsTh}>Agency</th>
-                <th className={opsTh}>Owner</th>
-                <th className={opsTh}>Restaurants</th>
-                <th className={opsTh}>Open jobs</th>
-                <th className={opsTh}>Status</th>
-              </tr>
-            </thead>
-            <tbody className={isFetching ? "opacity-60" : ""}>
-              {rows.map((a) => (
-                <tr key={a.id} className={opsRow}>
-                  <td className={opsTd}>
-                    <Link to={`/admin/agencies/${a.id}`} className={opsLink}>
-                      {a.name}
-                    </Link>
-                    <div className={opsMuted}>{a.email}</div>
-                  </td>
-                  <td className={opsTd}>{a.ownerName || "-"}</td>
-                  <td className={`${opsTd} tabular-nums`}>{a.linkedCount}</td>
-                  <td className={`${opsTd} tabular-nums`}>{a.openJobs}</td>
-                  <td className={opsTd}>
-                    {a.suspended ? (
-                      <span className={opsBadgeDanger}>Suspended</span>
-                    ) : (
-                      <span className={opsBadgeOk}>Active</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
-                    No agencies yet
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Section title={plural(d.count, "agency", "agencies")} action={<SearchBox label="Search agencies" placeholder="Name or email" onSearch={setQ} />}>
+        <OpsTable rows={d.results || []} rowKey={(a) => a.id} busy={isFetching} empty={q ? "No agency matches." : "No agencies yet."} columns={[
+          { head: "Agency", cell: (a) => <Link to={`/admin/agencies/${a.id}`} className={opsLink}>{a.name}</Link> },
+          { head: "Owner", cell: (a) => (a.ownerName ? personName(a.ownerName) : NO_NAME) },
+          { head: "Businesses", right: true, cell: (a) => count(a.linkedCount) },
+          { head: "Open jobs", right: true, cell: (a) => count(a.openJobs) },
+          { head: "Status", cell: (a) => <Status tone={a.suspended ? "off" : "ok"}>{a.suspended ? "Suspended" : "Active"}</Status> },
+        ]} />
+      </Section>
     </div>
   );
 }
@@ -150,19 +66,19 @@ function PromoteTenant({ onClose }: { onClose: () => void }) {
       }}
     >
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-slate-900 dark:text-white">Make a tenant an agency</h3>
+        <h3 className="font-semibold text-slate-900 dark:text-white">Make a business an agency</h3>
         <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close">
           <X className="h-4 w-4" />
         </button>
       </div>
       <p className={opsMuted}>
-        The agency signs up like any business. Pick its tenant here: it keeps everything it has and gets agency status,
+        The agency signs up like any business. Pick its business here: it keeps everything it has and gets agency status,
         then you connect the restaurants that send it their issues.
       </p>
-      <Field label="Tenant">
+      <Field label="Business">
         <input
           className={`${opsInput} w-full`}
-          placeholder="Search a tenant by name or email…"
+          placeholder="Name or email"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

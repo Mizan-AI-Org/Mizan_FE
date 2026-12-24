@@ -5,6 +5,8 @@ import { Languages, Loader2 } from "lucide-react";
 import AgentConversationThread, {
   type MessageViewMode,
 } from "@/components/platform-admin/AgentConversationThread";
+import { plural } from "@/lib/opsFormat";
+import { channelName, personName } from "@/lib/opsPeople";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import {
   opsCard,
@@ -102,7 +104,7 @@ export default function ConversationDetailPage() {
   if (isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
       </div>
     );
   }
@@ -117,17 +119,17 @@ export default function ConversationDetailPage() {
 
   return (
     <div className={opsPage}>
-      <OpsBackNav to="/admin/agent/conversations" label="Conversations" />
+      <OpsBackNav to="/admin/agent/conversations" label="Chats with Miya" />
 
       <header className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className={opsTitle}>Conversation</h2>
+            <h2 className={opsTitle}>Chat with {personName(data.turns?.find((t) => t.user_name)?.user_name)}</h2>
             <p className={opsSubtitle}>
-              {data.turn_count} turns · {data.channel}
+              {plural(data.turn_count, "answer")} on {channelName(data.channel)}
               {data.restaurant_name ? (
                 <>
-                  {" · "}
+                  {", "}
                   <Link to={`/admin/tenants/${data.restaurant_id}`} className={opsLink}>
                     {data.restaurant_name}
                   </Link>
@@ -148,7 +150,7 @@ export default function ConversationDetailPage() {
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
                   viewMode === "english"
-                    ? "bg-[#00E676] text-slate-900"
+                    ? "bg-[var(--ops-solid)] text-[var(--ops-on-solid)]"
                     : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800",
                 )}
                 onClick={() => setViewMode("english")}

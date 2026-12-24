@@ -110,7 +110,7 @@ export default function OperatorDetailPage() {
   if (isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
       </div>
     );
   }
@@ -149,7 +149,7 @@ export default function OperatorDetailPage() {
             <span className={opsBadgeOk}>Ops</span>
             {data.is_superuser ? <span className={opsBadgeViolet}>Super</span> : null}
             {!data.is_active ? (
-              <span className="rounded bg-rose-50 dark:bg-rose-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 dark:text-rose-400">
+              <span className="rounded bg-rose-50 dark:bg-rose-950/50 px-1.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-400">
                 Inactive
               </span>
             ) : null}
@@ -232,7 +232,7 @@ export default function OperatorDetailPage() {
         <section className={`${opsCard} p-5 space-y-4 max-w-lg`}>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Set new password</h3>
           <label className="block space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               New password
             </span>
             <input
@@ -244,7 +244,7 @@ export default function OperatorDetailPage() {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               Confirm
             </span>
             <input
@@ -293,7 +293,7 @@ export default function OperatorDetailPage() {
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Profile</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               First name
             </span>
             <input
@@ -303,7 +303,7 @@ export default function OperatorDetailPage() {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               Last name
             </span>
             <input
@@ -313,7 +313,7 @@ export default function OperatorDetailPage() {
             />
           </label>
           <label className="block space-y-1.5 sm:col-span-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
               Phone
             </span>
             <input

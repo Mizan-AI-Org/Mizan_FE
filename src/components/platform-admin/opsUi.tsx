@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, CircleDashed, HelpCircle, Loader2, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ago, when } from "@/lib/opsFormat";
-import { opsBtnGhost, opsCard, opsMuted, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
+import { personName } from "@/lib/opsPeople";
+import { opsBtnGhost, opsCard, opsInput, opsLink, opsMuted, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
 
 export const opsWide = "mx-auto max-w-7xl space-y-6 p-4 sm:p-8";
 
@@ -35,7 +36,7 @@ export function PageState({ error, onRetry }: { error?: unknown; onRetry?: () =>
   }
   return (
     <div className="flex h-48 items-center justify-center" role="status" aria-label="Loading">
-      <Loader2 className="h-6 w-6 animate-spin text-[#00C853]" />
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
     </div>
   );
 }
@@ -82,7 +83,7 @@ export function Stat({ label, value, meaning, to, tone }: {
   return (
     <Link
       to={to}
-      className={cn(shape, "transition-colors hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:hover:bg-slate-800")}
+      className={cn(shape, "transition-colors hover:bg-[var(--ops-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ops-ink)] dark:hover:bg-slate-800")}
     >
       {body}
     </Link>
@@ -198,10 +199,48 @@ export function More({ label, children }: { label: string; children: React.React
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-xs font-semibold text-[var(--ops-ink)] hover:underline">
         {open ? "Hide" : label}
       </button>
       {open ? <div className="mt-2">{children}</div> : null}
     </div>
   );
 }
+
+/** A person in a list: the name and, right under it, the business. Never an email or a phone number. */
+export function Person({ id, name, businessId, business, team }: {
+  id?: string | null; name?: string | null; businessId?: string | null; business?: string | null; team?: boolean;
+}) {
+  const shown = id ? personName(name) : "Unknown person";
+  return (
+    <div className="min-w-0">
+      {id ? <Link to={`/admin/users/${id}`} className={cn(opsLink, "break-words")}>{shown}</Link> : <span>{shown}</span>}
+      <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
+        {businessId
+          ? <Link to={`/admin/tenants/${businessId}`} className="break-words font-medium hover:underline">{business || "Business without a name"}</Link>
+          : team ? "Mizan team" : "No business"}
+      </p>
+    </div>
+  );
+}
+
+/** Search while typing, without a request for every letter. */
+export function SearchBox({ label, placeholder, onSearch, className }: {
+  label: string; placeholder: string; onSearch: (words: string) => void; className?: string;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  useEffect(() => {
+    if (typed === null) return;
+    const timer = setTimeout(() => onSearch(typed.trim()), 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new word starts a search
+  }, [typed]);
+  return (
+    <input type="search" value={typed ?? ""} onChange={(e) => setTyped(e.target.value)} placeholder={placeholder} aria-label={label}
+      className={cn(opsInput, "w-full sm:w-72", className)} />
+  );
+}
+
+export const WINDOWS = [
+  { value: "", label: "All time" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" },
+] as const;
