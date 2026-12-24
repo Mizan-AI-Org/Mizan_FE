@@ -70,8 +70,29 @@ const PlatformAdminGate = React.lazy(
 const PlatformAdminLayout = React.lazy(
   () => import("./components/platform-admin/PlatformAdminLayout")
 );
-const PlatformOverviewPage = React.lazy(
-  () => import("./pages/platform-admin/OverviewPage")
+const PlatformTodayPage = React.lazy(
+  () => import("./pages/platform-admin/TodayPage")
+);
+const PlatformRevenuePage = React.lazy(
+  () => import("./pages/platform-admin/RevenuePage")
+);
+const PlatformMessagesPage = React.lazy(
+  () => import("./pages/platform-admin/MessagesPage")
+);
+const PlatformMiyaErrorsPage = React.lazy(
+  () => import("./pages/platform-admin/MiyaErrorsPage")
+);
+const PlatformAiCostPage = React.lazy(
+  () => import("./pages/platform-admin/AiCostPage")
+);
+const PlatformJobsPage = React.lazy(
+  () => import("./pages/platform-admin/JobsPage")
+);
+const PlatformErrorsPage = React.lazy(
+  () => import("./pages/platform-admin/ErrorsPage")
+);
+const PlatformAlertsPage = React.lazy(
+  () => import("./pages/platform-admin/AlertsPage")
 );
 const PlatformAgenciesPage = React.lazy(
   () => import("./pages/platform-admin/AgenciesPage")
@@ -106,8 +127,8 @@ const PlatformHealthPage = React.lazy(
 const PlatformWhatsAppPage = React.lazy(
   () => import("./pages/platform-admin/WhatsAppPage")
 );
-const PlatformAuditPage = React.lazy(
-  () => import("./pages/platform-admin/AuditPage")
+const PlatformActivityPage = React.lazy(
+  () => import("./pages/platform-admin/ActivityPage")
 );
 const PlatformAgentTurnsPage = React.lazy(
   () => import("./pages/platform-admin/AgentTurnsPage")
@@ -121,8 +142,8 @@ const PlatformConversationsPage = React.lazy(
 const PlatformConversationDetailPage = React.lazy(
   () => import("./pages/platform-admin/ConversationDetailPage")
 );
-const PlatformAgentQualityPage = React.lazy(
-  () => import("./pages/platform-admin/AgentQualityPage")
+const PlatformMiyaPerformancePage = React.lazy(
+  () => import("./pages/platform-admin/MiyaPerformancePage")
 );
 const PlatformBriefingsPage = React.lazy(
   () => import("./pages/platform-admin/BriefingsPage")
@@ -293,7 +314,7 @@ const App = () => {
               {/* Platform ops - own login on /admin (not restaurant /auth) */}
               <Route path="/admin" element={<PlatformAdminGate />}>
                 <Route element={<PlatformAdminLayout />}>
-                  <Route index element={<PlatformOverviewPage />} />
+                  <Route index element={<PlatformTodayPage />} />
                   <Route path="tenants" element={<PlatformTenantsPage />} />
                   <Route path="tenants/:id" element={<PlatformTenantDetailPage />} />
                   <Route path="agencies" element={<PlatformAgenciesPage />} />
@@ -305,7 +326,14 @@ const App = () => {
                   <Route path="billing" element={<PlatformBillingPage />} />
                   <Route path="whatsapp" element={<PlatformWhatsAppPage />} />
                   <Route path="health" element={<PlatformHealthPage />} />
-                  <Route path="audit" element={<PlatformAuditPage />} />
+                  <Route path="revenue" element={<PlatformRevenuePage />} />
+                  <Route path="messages" element={<PlatformMessagesPage />} />
+                  <Route path="agent/errors" element={<PlatformMiyaErrorsPage />} />
+                  <Route path="agent/cost" element={<PlatformAiCostPage />} />
+                  <Route path="jobs" element={<PlatformJobsPage />} />
+                  <Route path="errors" element={<PlatformErrorsPage />} />
+                  <Route path="alerts" element={<PlatformAlertsPage />} />
+                  <Route path="audit" element={<PlatformActivityPage />} />
                   <Route path="briefings" element={<PlatformBriefingsPage />} />
                   <Route path="agent/turns" element={<PlatformAgentTurnsPage />} />
                   <Route path="agent/turns/:id" element={<PlatformAgentTurnDetailPage />} />
@@ -314,7 +342,7 @@ const App = () => {
                     path="agent/conversations/:conversationId"
                     element={<PlatformConversationDetailPage />}
                   />
-                  <Route path="agent/quality" element={<PlatformAgentQualityPage />} />
+                  <Route path="agent/quality" element={<PlatformMiyaPerformancePage />} />
                 </Route>
               </Route>
 

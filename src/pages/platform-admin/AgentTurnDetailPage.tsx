@@ -21,13 +21,6 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function confidenceLabel(data: PlatformAgentTurnDetail): string {
-  const score = Number(data.confidence_score);
-  const pct = Number.isFinite(score) ? Math.round(score * 100) : 0;
-  const level = data.confidence_level || "unknown";
-  return `${pct}% (${level})`;
-}
-
 export default function AgentTurnDetailPage() {
   const { id = "" } = useParams();
 
@@ -89,25 +82,18 @@ export default function AgentTurnDetailPage() {
           }
         />
         <Info label="Intent" value={data.interpreted_intent || "—"} />
-        <Info label="Confidence" value={confidenceLabel(data)} />
         <Info label="Capability" value={data.primary_capability || "—"} />
-        <Info label="Deploy version" value={data.deploy_version || "—"} />
+        <Info label="Version" value={data.deploy_version || "Not recorded"} />
         <Info
-          label="Execution"
+          label="Result"
           value={
             data.execution_success === true
-              ? "Success"
+              ? "Worked"
               : data.execution_success === false
                 ? "Failed"
                 : "Unknown"
           }
         />
-        {data.evaluation ? (
-          <Info
-            label="Quality scores"
-            value={`Q ${data.evaluation.quality_score ?? "—"} · A ${data.evaluation.accuracy_score ?? "—"} · H ${data.evaluation.helpfulness_score ?? "—"}`}
-          />
-        ) : null}
       </div>
 
       <section className={`${opsCard} p-5 space-y-3`}>

@@ -91,7 +91,7 @@ export default function UsersPage() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Email, phone, name…"
+              placeholder="Name, email or phone"
               className={`${opsInput} w-64 pl-9`}
             />
           </div>

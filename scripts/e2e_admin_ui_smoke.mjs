@@ -1,130 +1,73 @@
 /**
- * Quick Playwright UI smoke for Platform Admin.
- * Usage: node scripts/e2e_admin_ui_smoke.mjs
+ * Opens every Platform Admin page on a computer and on a phone, against a LOCAL server only. Fails on a crash, a failed
+ * API call, a console error, or a page that scrolls sideways.
+ * Usage: OPS_EMAIL=… OPS_PASSWORD=… [FE=http://127.0.0.1:8080] [SHOTS=folder] node scripts/e2e_admin_ui_smoke.mjs
  */
-import { chromium } from "playwright";
 import fs from "fs";
+import path from "path";
 
-const FE = "http://127.0.0.1:8080";
-const findings = [];
+// PLAYWRIGHT: path to playwright-core when it is not installed here. CHANNEL=chrome uses the installed Chrome.
+const playwright = await import(process.env.PLAYWRIGHT || "playwright");
+const chromium = playwright.chromium ?? playwright.default.chromium;
+const FE = process.env.FE || "http://127.0.0.1:8080";
+const { OPS_EMAIL, OPS_PASSWORD, SHOTS, ONLY } = process.env; // ONLY=today,messages opens just those pages
+if (!["127.0.0.1", "localhost"].includes(new URL(FE).hostname)) throw new Error("This script only runs against a local server.");
+if (!OPS_EMAIL || !OPS_PASSWORD) throw new Error("Set OPS_EMAIL and OPS_PASSWORD to a local operator account.");
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
-function add(sev, title, detail = "") {
-  findings.push({ sev, title, detail });
-}
+const PAGES = [
+  ["today", "/admin", "Today"], ["revenue", "/admin/revenue", "Revenue"], ["billing", "/admin/billing", "Billing"],
+  ["tenants", "/admin/tenants", "Tenants"], ["agencies", "/admin/agencies", "Agencies"], ["users", "/admin/users", "Users"],
+  ["messages", "/admin/messages", "WhatsApp messages"], ["messages-failed", "/admin/messages?status=failed", "WhatsApp messages"],
+  ["conversations", "/admin/agent/conversations", "Conversations"], ["briefings", "/admin/briefings", "briefing"],
+  ["whatsapp", "/admin/whatsapp", "WhatsApp"], ["performance", "/admin/agent/quality", "Miya's performance"],
+  ["miya-errors", "/admin/agent/errors", "Miya's errors"], ["turns", "/admin/agent/turns", "turns"], ["cost", "/admin/agent/cost", "AI cost"],
+  ["health", "/admin/health", "Health"], ["alerts", "/admin/alerts", "Alerts"], ["jobs", "/admin/jobs", "Background jobs"],
+  ["errors", "/admin/errors", "Server errors"], ["activity", "/admin/audit", "Admin activity"], ["operators", "/admin/operators", "Operators"],
+];
+const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 
-async function main() {
-  const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
-  page.setDefaultTimeout(15000);
+const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined });
+const login = await browser.newContext();
+const first = await login.newPage();
+await first.goto(`${FE}/admin`);
+await first.locator('input[type="email"]').first().fill(OPS_EMAIL);
+await first.locator('input[type="password"]').first().fill(OPS_PASSWORD);
+await first.getByRole("button", { name: /sign in/i }).click();
+await first.getByRole("heading", { name: "Today", exact: true }).waitFor({ timeout: 15000 });
+const tenant = await first.locator('a[href^="/admin/tenants/"]').first().getAttribute("href").catch(() => null);
+if (tenant) PAGES.push(["tenant", tenant, "How this customer is doing"]);
+const storageState = await login.storageState();
 
-  try {
-    await page.goto(`${FE}/admin`);
-    await page.waitForLoadState("networkidle");
-
-    const loginVisible =
-      (await page.getByRole("button", { name: /sign in/i }).count()) > 0 ||
-      (await page.locator('input[type="email"], input[name="email"]').count()) > 0;
-
-    if (!loginVisible) {
-      // might already be logged in
-      const hasSidebar = (await page.getByText("Tenants").count()) > 0;
-      if (!hasSidebar) add("high", "Admin gate neither login nor shell", await page.title());
-      else add("pass", "Admin shell already authenticated");
-    } else {
-      add("pass", "Admin login form visible");
-      await page.locator('input[type="email"], input[name="email"]').first().fill("ops@heymizan.ai");
-      await page.locator('input[type="password"]').first().fill("MizanOps1!");
-      await page.getByRole("button", { name: /sign in/i }).click();
-      await page.waitForTimeout(2000);
-      await page.waitForLoadState("networkidle");
+const problems = [];
+await Promise.all(Object.entries(SIZES).map(async ([size, viewport]) => {
+  const context = await browser.newContext({ storageState, viewport });
+  for (const [name, url, heading] of PAGES.filter(([name]) => !ONLY || ONLY.split(",").includes(name))) {
+    const page = await context.newPage();
+    const bad = (what) => problems.push(`${size} ${url}: ${what}`);
+    page.on("pageerror", (e) => bad(`crash: ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && !/favicon|net::ERR_ABORTED/.test(m.text()) && bad(`console: ${m.text().slice(0, 200)}`));
+    page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && bad(`${r.status()} from ${new URL(r.url()).pathname}`));
+    const started = Date.now();
+    await page.goto(FE + url);
+    await page.getByRole("heading", { name: new RegExp(heading, "i") }).first().waitFor({ timeout: 12000 }).catch(() => bad(`no heading "${heading}"`));
+    const ms = Date.now() - started;
+    await page.waitForLoadState("networkidle").catch(() => {});
+    const wide = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      return main ? main.scrollWidth - main.clientWidth : 0;
+    });
+    if (wide > 1) bad(`scrolls sideways by ${wide}px`);
+    if (SHOTS) {
+      const height = await page.evaluate(() => (document.querySelector("main > div:last-child")?.scrollHeight ?? 800) + 80);
+      await page.setViewportSize({ width: viewport.width, height: Math.min(Math.max(height, viewport.height), 9000) });
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: path.join(SHOTS, `${size}-${name}.png`) });
     }
-
-    // Navigate key pages
-    const routes = [
-      ["/admin", "Overview"],
-      ["/admin/tenants", "Tenants"],
-      ["/admin/users", "Users"],
-      ["/admin/operators", "Operators"],
-      ["/admin/billing", "Billing"],
-      ["/admin/health", "System health"],
-      ["/admin/audit", "Audit"],
-    ];
-
-    for (const [path, heading] of routes) {
-      await page.goto(`${FE}${path}`);
-      await page.waitForLoadState("networkidle");
-      const err = await page.getByText(/something went wrong|rendered more hooks/i).count();
-      if (err) {
-        add("critical", `Crash on ${path}`, await page.locator("body").innerText().then((t) => t.slice(0, 200)));
-        continue;
-      }
-      const titleOk = (await page.getByText(heading, { exact: false }).count()) > 0;
-      if (!titleOk) add("medium", `Missing heading on ${path}`, heading);
-      else add("pass", `Page loads: ${path}`);
-
-      // Pagination footer on list pages
-      if (["/admin/tenants", "/admin/users", "/admin/billing", "/admin/audit"].includes(path)) {
-        const pager = await page.getByText(/showing|prev|next/i).count();
-        if (!pager) add("low", `No pagination footer visible on ${path}`, "");
-        else add("pass", `Pagination UI present on ${path}`);
-      }
-
-      if (path === "/admin/users") {
-        const opsRow = await page.getByText("ops@heymizan.ai").count();
-        if (opsRow) add("high", "Ops email still visible on Users page UI", "");
-        else add("pass", "Ops email not on Users page");
-        const restaurantCol = await page.getByText("Restaurant", { exact: true }).count();
-        if (restaurantCol) add("medium", "Users table still says Restaurant", "Should be Tenant");
-        else add("pass", "Users table uses Tenant column");
-      }
-
-      if (path === "/admin/tenants") {
-        const restWord = await page.getByText(/\d+\s+restaurants/i).count();
-        if (restWord) add("medium", "Tenants subtitle still says restaurants", "");
-        else add("pass", "Tenants subtitle uses tenants wording");
-      }
-
-      if (path === "/admin/health") {
-        const degradedStripe =
-          (await page.getByText(/Overall:\s*Degraded/i).count()) > 0 &&
-          (await page.getByText(/Stripe/i).count()) > 0 &&
-          (await page.getByText(/Needs setup|Missing/i).count()) > 0;
-        // Only fail if overall degraded solely due to stripe optional - hard to assert; check Healthy or Degraded with required
-        const healthy = await page.getByText(/Overall:\s*Healthy/i).count();
-        const degraded = await page.getByText(/Overall:\s*Degraded/i).count();
-        if (healthy) add("pass", "Health overall Healthy");
-        else if (degraded) add("info", "Health overall Degraded", "Check required services");
-        const payments = await page.getByText(/Payment providers/i).count();
-        if (!payments) add("medium", "Health page missing Payment providers section", "");
-        else add("pass", "Health page shows Payment providers section");
-      }
-    }
-
-    // Open first tenant detail
-    await page.goto(`${FE}/admin/tenants`);
-    await page.waitForLoadState("networkidle");
-    const link = page.locator('a[href*="/admin/tenants/"]').first();
-    if ((await link.count()) > 0) {
-      await link.click();
-      await page.waitForLoadState("networkidle");
-      const crash = await page.getByText(/rendered more hooks|something went wrong/i).count();
-      if (crash) add("critical", "Tenant detail still crashes (hooks)", "");
-      else add("pass", "Tenant detail opens without crash");
-      const enter = await page.getByRole("button", { name: /enter as tenant/i }).count();
-      if (!enter) add("low", "Enter as tenant button missing/misnamed", "");
-      else add("pass", "Enter as tenant button present");
-    }
-  } catch (e) {
-    add("critical", "UI smoke exception", String(e));
-  } finally {
-    await browser.close();
+    console.log(`${size.padEnd(8)}${name.padEnd(17)}${ms} ms`);
+    await page.close();
   }
-
-  const lines = ["# Platform Admin UI Smoke", "", ...findings.map((f) => `- **${f.sev.toUpperCase()}** - ${f.title}${f.detail ? `: ${f.detail}` : ""}`)];
-  fs.writeFileSync("/Users/macbookpro/code/Mizan_AI/e2e-ui-smoke.md", lines.join("\n"));
-  console.log(lines.join("\n"));
-  const bad = findings.filter((f) => ["critical", "high", "medium"].includes(f.sev));
-  process.exit(bad.length ? 1 : 0);
-}
-
-main();
+}));
+console.log(problems.length ? `\n${problems.length} problems\n${problems.join("\n")}` : "\nEvery page is fine.");
+await Promise.race([browser.close(), new Promise((done) => setTimeout(done, 5000))]);
+process.exit(problems.length ? 1 : 0);

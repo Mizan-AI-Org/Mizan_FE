@@ -109,15 +109,14 @@ export default function ConversationsPage() {
                 <th className={opsTh}>User</th>
                 <th className={opsTh}>Tenant</th>
                 <th className={opsTh}>Channel</th>
-                <th className={opsTh}>Turns</th>
-                <th className={opsTh}>Success / Fail</th>
-                <th className={opsTh}>Avg conf.</th>
+                <th className={opsTh}>Answers</th>
+                <th className={opsTh}>Worked / Failed</th>
                 <th className={opsTh} />
               </tr>
             </thead>
             <tbody className={isFetching ? "opacity-60" : ""}>
               {(data?.results || []).map((row) => (
-                <tr key={row.conversation_id} className={opsRow}>
+                <tr key={`${row.conversation_id} ${row.restaurant_id} ${row.channel}`} className={opsRow}>
                   <td className={`${opsTd} whitespace-nowrap text-xs ${opsMuted}`}>
                     {formatWhen(row.last_at)}
                   </td>
@@ -147,11 +146,6 @@ export default function ConversationsPage() {
                     <span className="text-rose-600 dark:text-rose-400">{row.fail_count}</span>
                   </td>
                   <td className={opsTd}>
-                    {Number.isFinite(row.avg_confidence)
-                      ? `${Math.round(row.avg_confidence * 100)}%`
-                      : "—"}
-                  </td>
-                  <td className={opsTd}>
                     <Link
                       to={`/admin/agent/conversations/${encodeURIComponent(row.conversation_id)}`}
                       className={opsLink}
@@ -163,7 +157,7 @@ export default function ConversationsPage() {
               ))}
               {(data?.results || []).length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                     No conversations recorded yet
                   </td>
                 </tr>
