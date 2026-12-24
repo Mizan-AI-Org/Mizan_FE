@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight, XCircle } from "lucide-react";
 import { opsGet, opsPost, type Today } from "@/lib/opsApi";
+import { personName } from "@/lib/opsPeople";
 import { headline, sideVerdicts, todoRows, urgentElsewhere, type TodoRow } from "@/lib/opsToday";
 import { count, dayLabel, duration, mad, monthLabel, percent, plural, usd, when } from "@/lib/opsFormat";
 import { PageHeader, PageState, Section, Stat, Stats, Status, When, opsWide } from "@/components/platform-admin/opsUi";
@@ -22,7 +23,7 @@ function Todo({ row }: { row: TodoRow }) {
       client.invalidateQueries({ queryKey: ["ops-alerts"] });
     },
   });
-  const seenBy = [...new Set(row.alerts.map((a) => a.seen_by).filter(Boolean))].join(", ");
+  const seenBy = [...new Set(row.alerts.filter((a) => a.seen_by).map((a) => personName(a.seen_by)))].join(", ");
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 border-t border-slate-100 py-3.5 first:border-t-0 dark:border-slate-800">
       <div className="min-w-0 max-w-prose">

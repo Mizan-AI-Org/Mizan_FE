@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { personName } from "@/lib/opsPeople";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsGet, opsPost, type Paged, type ServerError } from "@/lib/opsApi";
 import { count } from "@/lib/opsFormat";
@@ -39,7 +40,7 @@ export default function ErrorsPage() {
           { head: "First", cell: (e) => <When at={e.first_seen} /> },
           { head: "Last", cell: (e) => <When at={e.last_seen} /> },
           { head: "Fixed", cell: (e) => e.resolved_at
-            ? <div><Status tone="ok">Fixed</Status><p className={opsMuted}>{e.resolved_by}</p></div>
+            ? <div><Status tone="ok">Fixed</Status><p className={opsMuted}>{personName(e.resolved_by)}</p></div>
             : <button type="button" className={opsBtnGhost} disabled={fix.isPending} onClick={() => fix.mutate(e.id)}>Mark as fixed</button> },
         ]} />
         <OpsPagination page={d.page} pageSize={d.page_size} total={d.count} onPageChange={setPage} />
