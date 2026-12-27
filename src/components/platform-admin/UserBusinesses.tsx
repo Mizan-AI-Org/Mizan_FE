@@ -77,7 +77,7 @@ export default function UserBusinesses({ userId }: { userId: string }) {
           if (restaurantId) add.mutate();
         }}
       >
-        <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Add to another business</div>
+        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">Add to another business</div>
         <input
           className={`${opsInput} w-full`}
           placeholder="Search a business…"

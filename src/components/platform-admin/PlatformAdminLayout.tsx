@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Menu, X } from "lucide-react";
+import { HelpCircle, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { opsGet, type Today } from "@/lib/opsApi";
 import { sectionCounts } from "@/lib/opsToday";
@@ -10,8 +10,10 @@ import BrandLogo from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LiveDateTime } from "@/components/LiveDateTime";
 import { UserAvatarMenu } from "@/components/layout/UserAvatarMenu";
-import { locate, SIDES } from "@/components/platform-admin/opsNav";
+import { ALL_PAGES, locate, SIDES } from "@/components/platform-admin/opsNav";
 import { OpsSwitch } from "@/components/platform-admin/OpsSwitch";
+import { OpsHelp } from "@/components/platform-admin/OpsHelp";
+import { OpsSearch } from "@/components/platform-admin/OpsSearch";
 import { OpsTabs } from "@/components/platform-admin/OpsTabs";
 import "@/components/platform-admin/ops.css";
 
@@ -21,8 +23,12 @@ export default function PlatformAdminLayout() {
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
   const { side, section, page } = locate(pathname);
+  const clean = pathname.replace(/\/+$/, "");
+  // An address that does not exist lights nothing in the menu.
+  const known = ALL_PAGES().some(({ page: p }) => clean === p.to || (p.to !== "/admin" && clean.startsWith(`${p.to}/`)));
   // The same numbers as Today, kept a little longer here: they only feed the switch and the counts.
   const { data: today, isError } = useQuery({
     queryKey: ["ops-today"], queryFn: () => opsGet<Today>("today"), staleTime: 60_000, refetchInterval: 120_000,
@@ -48,8 +54,8 @@ export default function PlatformAdminLayout() {
   }, [queryClient]);
 
   const roleSubtitle = me?.is_superuser
-    ? "Platform superuser"
-    : "Platform operator";
+    ? "Mizan team, full access"
+    : "Mizan team";
 
   return (
     <div data-side={side} className="ops flex h-dvh max-h-dvh flex-col overflow-hidden text-foreground">
@@ -70,17 +76,22 @@ export default function PlatformAdminLayout() {
               type="button"
               onClick={() => navigate("/admin")}
               className="flex items-center gap-3 rounded-md hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ops-ink)]"
-              aria-label="Mizan Ops home"
+              aria-label="Mizan admin, Today"
             >
               <BrandLogo size="sm" />
               <div className="text-left leading-tight">
-                <h1 className="text-lg sm:text-xl font-bold select-none text-slate-900 dark:text-white">
-                  Platform Admin
+                <h1 className="hidden whitespace-nowrap text-lg font-bold select-none text-slate-900 dark:text-white sm:block">
+                  Mizan admin
                 </h1>
               </div>
             </button>
+            <OpsSearch className="hidden w-full max-w-md md:block" />
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              <div className="hidden sm:block"><LiveDateTime showTime={false} /></div>
+              <button type="button" onClick={() => setHelpOpen(true)} aria-label="Help"
+                className="inline-flex h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ops-ink)] dark:text-slate-200 dark:hover:bg-slate-800">
+                <HelpCircle className="h-5 w-5" aria-hidden /><span className="hidden lg:inline">Help</span>
+              </button>
+              <div className="hidden xl:block"><LiveDateTime showTime={false} /></div>
               <ThemeToggle />
               <UserAvatarMenu
                 variant="icon"
@@ -90,8 +101,10 @@ export default function PlatformAdminLayout() {
               />
             </div>
           </div>
+          <OpsSearch className="mt-3 md:hidden" />
         </div>
       </header>
+      {helpOpen ? <OpsHelp onClose={() => setHelpOpen(false)} /> : null}
 
       <div className="relative flex min-h-0 flex-1">
         {menuOpen ? (
@@ -108,7 +121,7 @@ export default function PlatformAdminLayout() {
             <OpsSwitch side={side} today={today} failed={isError} />
             <nav aria-label={SIDES[side].label} className="space-y-1">
               {SIDES[side].sections.map(({ id, label, icon: Icon, pages }) => {
-                const on = id === section.id;
+                const on = known && id === section.id;
                 return (
                   <Link
                     key={id}
@@ -138,7 +151,7 @@ export default function PlatformAdminLayout() {
         <main ref={main} className="ops-page relative min-w-0 flex-1 overflow-auto">
           <div className="ops-glow pointer-events-none absolute inset-0" />
           <div className="relative">
-            <OpsTabs section={section} page={page} />
+            {known ? <OpsTabs section={section} page={page} /> : null}
             <Outlet context={{ me }} />
           </div>
         </main>

@@ -23,10 +23,38 @@ function fieldAfter(label: string, block: string): string {
   return m?.[1]?.trim() ?? "";
 }
 
+/** What WhatsApp sends that is not text is saved as a code, such as "[flow 00b5]". Say what the person did instead. */
+const CODES: [RegExp, string | ((...found: string[]) => string)][] = [
+  [/^\[flow step sent\]$/i, "Sent the next step"],
+  [/^\[flow\b[^\]]*\]$/i, "Filled in a form"],
+  [/^\[location\b[^\]]*\]$/i, "Shared their location"],
+  [/^\[(?:photo|image)(?: received)?\]$/i, "Sent a photo"],
+  [/^\[voice (?:note|message)(?: received)?\]$/i, "Sent a voice message"],
+  [/^\[document:\s*([^\]]+)\]$/i, (_, name) => `Sent a document: ${name}`],
+  [/^\[document[^\]]*\]$/i, "Sent a document"],
+  [/^\[template\s+([^\]]+)\]$/i, (_, name) => `Sent a ready-made message: ${name.replace(/_/g, " ")}`],
+  [/^\[form:\s*([^\]]+)\]$/i, (_, name) => `Sent a form: ${name}`],
+];
+export function plainMessage(raw: string | null | undefined): string {
+  return (raw ?? "").split("\n").map((line) => {
+    for (const [code, words] of CODES) {
+      const found = line.trim().match(code);
+      if (found) return typeof words === "string" ? words : words(...found);
+    }
+    return line;
+  }).join("\n").trim();
+}
+/** One line for a list. A photo keeps only what was seen on it. */
+export function plainInput(raw: string | null | undefined): string {
+  const parsed = parseOpsUserMessage(raw ?? "");
+  if (parsed.type === "text") return parsed.displayText || "Nothing typed";
+  return parsed.reading.summary ? `Sent a photo: ${parsed.reading.summary}` : "Sent a photo";
+}
+
 export function parseOpsUserMessage(raw: string): ParsedOpsUserMessage {
   const text = (raw || "").trim();
   if (!text.toLowerCase().startsWith("[photo received]")) {
-    return { type: "text", displayText: text };
+    return { type: "text", displayText: plainMessage(text) };
   }
 
   const body = text.replace(/^\[photo received\]\s*/i, "");
@@ -65,7 +93,7 @@ export function opsUserMessagePlainText(raw: string): string {
   }
   const r = parsed.reading;
   const parts = [
-    "Photo message.",
+    "Sent a photo.",
     r.summary ? `Summary: ${r.summary}` : "",
     r.kind && r.kind !== "unknown" ? `Type: ${r.kind}` : "",
     r.vendor && r.vendor !== "unknown" ? `Vendor: ${r.vendor}` : "",

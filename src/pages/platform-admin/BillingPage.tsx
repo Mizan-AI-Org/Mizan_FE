@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { platformApi } from "@/lib/platformApi";
+import { MODULE_LABELS } from "@/lib/opsModules";
 import { formatMoney } from "@/components/onboarding/ModulePicker";
 import { Loader2 } from "lucide-react";
 import { when } from "@/lib/opsFormat";
-import { Choice, OpsTable, PageHeader, Section, Status, opsWide } from "@/components/platform-admin/opsUi";
+import { ConfirmDialog, OpsDialog } from "@/components/platform-admin/OpsDialog";
+import { Choice, OpsTable, PageHeader, PageState, Section, Status, opsWide } from "@/components/platform-admin/opsUi";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
 import type { BillingInvoiceRow, BillingPaymentInstructions } from "@/lib/types";
 import {
+  opsBad,
   opsBtnGhost,
   opsBtnPrimary,
   opsCard,
@@ -24,31 +27,13 @@ import {
 
 const PAGE_SIZE = 20;
 
-const MODULE_LABELS: Record<string, string> = {
-  platform: "Platform fee",
-  location: "Each additional location",
-  geo_clock: "Geolocation clock-in",
-  attendance: "Attendance & timesheets",
-  scheduling: "Scheduling & shifts",
-  hr: "HR & staff files",
-  checklists: "Processes & checklists",
-  accountability: "Accountability",
-  incidents: "Staff incident reporting",
-  sales: "Sales & POS",
-  reservations: "Reservations & orders",
-  inventory: "Procurement",
-  finance: "Finance",
-  bundle_workforce: "Workforce bundle",
-  bundle_execution: "Execution bundle",
-  bundle_business: "Business bundle",
-};
 
 const money = formatMoney;
 const shortDay = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 function InvoiceStatus({ inv }: { inv: BillingInvoiceRow }) {
   if (inv.status === "paid") return <Status tone="ok">Paid</Status>;
-  if (inv.status === "void") return <Status tone="off">Void</Status>;
+  if (inv.status === "void") return <Status tone="off">Cancelled</Status>;
   if (inv.reportedAt) return <Status tone="warn">Payment reported</Status>;
   return inv.overdue ? <Status tone="bad">Overdue</Status> : <Status tone="warn">Open</Status>;
 }
@@ -57,6 +42,7 @@ function InvoicesTab() {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("open");
   const [page, setPage] = useState(1);
+  const [voiding, setVoiding] = useState<BillingInvoiceRow | null>(null);
   const [paying, setPaying] = useState<BillingInvoiceRow | null>(null);
   const [reference, setReference] = useState("");
   const [method, setMethod] = useState("bank_transfer");
@@ -69,6 +55,7 @@ function InvoicesTab() {
       platformApi.invoiceAction(id, action, body),
     onSuccess: () => {
       setPaying(null);
+      setVoiding(null);
       setReference("");
       void queryClient.invalidateQueries({ queryKey: ["platform-invoices"] });
     },
@@ -77,19 +64,18 @@ function InvoicesTab() {
     <div className="space-y-4">
       <div className="space-y-2">
         <p className={opsSubtitle}>
-          Mark invoices paid when transfers arrive. 7+ days overdue pauses paid modules.
+          Mark an invoice as paid when the transfer arrives. Seven days after the due date, paid modules pause.
         </p>
         <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} className={opsInput} aria-label="Filter invoices">
           <option value="open">Open</option>
           <option value="reported">Payment reported</option>
           <option value="overdue">Overdue</option>
           <option value="paid">Paid</option>
-          <option value="void">Void</option>
+          <option value="void">Cancelled</option>
           <option value="">All</option>
         </select>
       </div>
-      {act.error ? <p className="text-sm text-rose-600">{(act.error as Error).message}</p> : null}
-      {isLoading ? (
+            {isLoading ? (
         <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" /></div>
       ) : error ? (
         <p className="text-rose-600 dark:text-rose-400">{(error as Error).message}</p>
@@ -113,11 +99,8 @@ function InvoicesTab() {
             ) },
             { head: "Change", right: true, cell: (inv) => (inv.status === "open" ? (
               <div className="flex flex-wrap justify-end gap-2">
-                <button type="button" className={opsBtnGhost} onClick={() => { setPaying(inv); setReference(inv.reportedReference || ""); }}>Mark paid</button>
-                <button type="button" className={opsBtnGhost} disabled={act.isPending} onClick={() => {
-                  const note = window.prompt(`Void ${inv.number}? Reason:`);
-                  if (note !== null) act.mutate({ id: inv.id, action: "void", body: { note } });
-                }}>Void</button>
+                <button type="button" className={opsBtnGhost} onClick={() => { act.reset(); setPaying(inv); setReference(inv.reportedReference || ""); }}>Mark paid</button>
+                <button type="button" className={opsBtnGhost} disabled={act.isPending} onClick={() => { act.reset(); setVoiding(inv); }}>Cancel invoice</button>
               </div>
             ) : <span className={opsMuted}>Closed</span>) },
           ]} />
@@ -126,7 +109,9 @@ function InvoicesTab() {
       )}
 
       {paying ? (
-        <div className={`${opsCard} space-y-3 p-4 sm:p-6`} role="dialog" aria-label={`Mark ${paying.number} paid`}>
+        <OpsDialog title="Record a payment" onClose={() => setPaying(null)}>
+          <div className="space-y-4">
+          {act.error ? <p role="alert" className={opsBad}>{(act.error as Error).message}</p> : null}
           <p className="font-semibold">
             Record payment for {paying.number}, {paying.restaurantName}, {money(paying.total, paying.currency)}
           </p>
@@ -139,7 +124,7 @@ function InvoicesTab() {
             </select>
             <input
               className={`${opsInput} min-w-[220px]`}
-              placeholder="Bank / transfer reference"
+              placeholder="Bank reference" aria-label="Bank reference"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />
@@ -153,8 +138,15 @@ function InvoicesTab() {
             </button>
             <button type="button" className={opsBtnGhost} onClick={() => setPaying(null)}>Cancel</button>
           </div>
-          <p className={`${opsMuted} text-xs`}>Paid modules come back on for this business if nothing else is overdue.</p>
-        </div>
+          <p className={`${opsMuted}`}>Paid modules come back on for this business if nothing else is overdue.</p>
+          </div>
+        </OpsDialog>
+      ) : null}
+      {voiding ? (
+        <ConfirmDialog title={`Cancel invoice ${voiding.number}?`} action="Cancel this invoice" danger field="Why (optional)" busy={act.isPending} error={act.error}
+          onConfirm={(note) => act.mutate({ id: voiding.id, action: "void", body: { note } })} onClose={() => setVoiding(null)}>
+          <p>{voiding.restaurantName} will no longer owe {money(voiding.total, voiding.currency)}. This cannot be undone, but you can issue a new invoice.</p>
+        </ConfirmDialog>
       ) : null}
     </div>
   );
@@ -166,7 +158,7 @@ const ALERT_LABEL: Record<string, string> = {
   payment_reported: "Payment reported",
   trial_ending: "Trial ending",
   suspended: "Suspended",
-  canceled: "Canceled",
+  canceled: "Cancelled",
   welcome_cap: "Welcome cap",
 };
 
@@ -189,7 +181,7 @@ function AlertsTab() {
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <p className={opsSubtitle}>New signups, payments reported, trials ending, suspensions. Also sent to the team by WhatsApp and email.</p>
+        <p className={opsSubtitle}>New signups and payments to check. Press Done once you have dealt with one.</p>
         <select value={open} onChange={(e) => setOpen(e.target.value)} className={opsInput} aria-label="Filter alerts">
           <option value="1">To do</option>
           <option value="0">All</option>
@@ -200,7 +192,7 @@ function AlertsTab() {
       ) : error ? (
         <p className="text-rose-600 dark:text-rose-400">{(error as Error).message}</p>
       ) : (
-        <Section title="Billing tasks">
+        <Section title="Tasks">
           <OpsTable rows={data?.results || []} rowKey={(a) => a.id} empty="Nothing to do." columns={[
             { head: "Task", cell: (a) => (
               <div>
@@ -267,16 +259,16 @@ function PricesTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className={opsSubtitle}>Each month in {data.currency}, before tax. Applies to future invoices.</p>
         <div className="flex flex-wrap items-center gap-3">
-          <span className={`${opsMuted} text-xs`}>
-            Full stack, 1 location: {money(total, data.currency)}/mo
+          <span className={`${opsMuted}`}>
+            Everything, one location: {money(total, data.currency)} a month
           </span>
           <button type="button" className={opsBtnPrimary} disabled={save.isPending} onClick={() => save.mutate()}>
             {save.isPending ? "Saving…" : "Save prices"}
           </button>
         </div>
       </div>
-      {save.isSuccess ? <p className="text-xs text-emerald-600">Saved.</p> : null}
-      {save.error ? <p className="text-xs text-rose-600">{(save.error as Error).message}</p> : null}
+      {save.isSuccess ? <p className="text-sm text-emerald-700 dark:text-emerald-400">Saved.</p> : null}
+      {save.error ? <p className="text-sm text-rose-600">{(save.error as Error).message}</p> : null}
       <div className={opsTableWrap}>
         <table className="w-full text-left">
           <thead>
@@ -349,7 +341,7 @@ const PROFILE_SECTIONS: {
       { key: "bankName", label: "Bank" },
       { key: "rib", label: "RIB" },
       { key: "swift", label: "SWIFT / BIC" },
-      { key: "instructions", label: "Tenant instructions", multiline: true, span: 2 },
+      { key: "instructions", label: "Payment instructions for customers", multiline: true, span: 2 },
     ],
   },
 ];
@@ -376,8 +368,8 @@ function PaymentDetailsTab() {
           {save.isPending ? "Saving…" : "Save details"}
         </button>
       </div>
-      {save.isSuccess ? <p className="text-xs text-emerald-600">Saved.</p> : null}
-      {save.error ? <p className="text-xs text-rose-600">{(save.error as Error).message}</p> : null}
+      {save.isSuccess ? <p className="text-sm text-emerald-700 dark:text-emerald-400">Saved.</p> : null}
+      {save.error ? <p className="text-sm text-rose-600">{(save.error as Error).message}</p> : null}
       {PROFILE_SECTIONS.map((section) => (
         <section key={section.title} className={`${opsCard} p-5`}>
           <h3 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">{section.title}</h3>
@@ -421,17 +413,24 @@ const TABS = [
   { id: "alerts", label: "To do" },
   { id: "invoices", label: "Invoices" },
   { id: "prices", label: "Prices" },
-  { id: "payment", label: "Company & payment details" },
+  { id: "payment", label: "Company and bank details" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
 export default function BillingPage() {
-  const [tab, setTab] = useState<TabId>("alerts");
+  const [params, setParams] = useSearchParams();
+  const { data: charging, error, refetch } = useQuery({ queryKey: ["ops-charging"], queryFn: () => platformApi.charging() });
+  if (!charging || error) return <div className={opsWide}><PageState error={error} onRetry={refetch} /></div>;
+  const tabs = TABS.filter((t) => charging.on || t.id !== "invoices");
+  const tab: TabId = tabs.find((t) => t.id === params.get("tab"))?.id ?? (charging.on ? "alerts" : "prices");
   return (
     <div className={opsWide}>
-      <PageHeader title="Billing">What each business pays: a platform fee plus its modules, by bank transfer.</PageHeader>
-      <Choice<TabId> label="Billing pages" value={tab} onChange={setTab} options={TABS.map((t) => ({ value: t.id, label: t.label }))} />
+      <PageHeader title="Prices and invoices">
+        {charging.on ? "What each business pays: a platform fee plus its modules, by bank transfer."
+          : <>Charging is off, so there are no invoices. Prices are kept ready for the day you <Link to="/admin/revenue" className={opsLink}>turn it on</Link>.</>}
+      </PageHeader>
+      <Choice<TabId> label="Prices and invoices" value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} options={tabs.map((t) => ({ value: t.id, label: t.label }))} />
       {tab === "alerts" ? <AlertsTab /> : null}
       {tab === "invoices" ? <InvoicesTab /> : null}
       {tab === "prices" ? <PricesTab /> : null}

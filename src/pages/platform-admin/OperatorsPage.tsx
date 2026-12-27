@@ -96,7 +96,7 @@ export default function OperatorsPage() {
               New platform operator
             </h3>
           </div>
-          <p className={`text-xs ${opsMuted}`}>
+          <p className={`text-sm ${opsMuted}`}>
             Creates or promotes an account for Platform Admin. They can sign in at /admin.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -153,7 +153,7 @@ export default function OperatorsPage() {
                     setForm((f) => ({ ...f, is_superuser: e.target.checked }))
                   }
                 />
-                Grant superuser (can change other operators&apos; privileges)
+                Full access: can also add or remove other operators
               </label>
             ) : null}
           </div>
@@ -183,7 +183,7 @@ export default function OperatorsPage() {
                 <p className={`${opsMuted} break-all`}>{u.email}</p>
               </div>
             ) },
-            { head: "Access", cell: (u) => (u.is_superuser ? <span className={opsBadgeViolet}>Superuser</span> : "Operator") },
+            { head: "Access", cell: (u) => (u.is_superuser ? <span className={opsBadgeViolet}>Full access</span> : "Operator") },
             { head: "Account", cell: (u) => <Status tone={u.is_active ? "ok" : "off"}>{u.is_active ? "Active" : "Disabled"}</Status> },
             { head: "Change", right: true, cell: (u) => <Link to={`/admin/operators/${u.id}`} className={opsLink}>Edit</Link> },
           ]} />

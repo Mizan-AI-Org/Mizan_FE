@@ -1,17 +1,36 @@
-import React from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight, XCircle } from "lucide-react";
+import { ArrowRight, ChevronDown, XCircle } from "lucide-react";
 import { opsGet, opsPost, type Today } from "@/lib/opsApi";
 import { personName } from "@/lib/opsPeople";
-import { headline, sideVerdicts, todoRows, urgentElsewhere, type TodoRow } from "@/lib/opsToday";
+import { doubts, headline, sideVerdicts, todoRows, urgentElsewhere, type TodoRow } from "@/lib/opsToday";
 import { count, dayLabel, duration, mad, monthLabel, percent, plural, usd, when } from "@/lib/opsFormat";
 import { PageHeader, PageState, Section, Stat, Stats, Status, When, opsWide } from "@/components/platform-admin/opsUi";
 import { OpsChart } from "@/components/platform-admin/OpsCharts";
-import { SIDES, type Side } from "@/components/platform-admin/opsNav";
-import { opsBtnGhost, opsLink } from "@/components/platform-admin/opsStyles";
+import type { Side } from "@/components/platform-admin/opsNav";
+import { TwoSides } from "@/components/platform-admin/OpsHelp";
+import { opsBtnGhost, opsBtnPrimary, opsCard, opsLink } from "@/components/platform-admin/opsStyles";
 
-const SHOWN = 10;
+const SHOWN = 5;
+const WELCOMED = "ops-welcomed";
+
+/** First visit only: what the two sides are. Afterwards the same words are behind Help. */
+function Welcome() {
+  const [open, setOpen] = useState(() => { try { return !localStorage.getItem(WELCOMED); } catch { return false; } });
+  if (!open) return null;
+  return (
+    <section aria-label="Welcome" className={`${opsCard} border-[var(--ops-ink)] p-5 sm:p-7 dark:border-[var(--ops-ink)]`}>
+      <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome. This admin has two sides.</h3>
+      <p className="mb-5 mt-1 max-w-prose text-slate-600 dark:text-slate-300">Change side with the switch in the menu. The number beside a link says how many things are waiting there.</p>
+      <TwoSides />
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" className={opsBtnPrimary} onClick={() => { try { localStorage.setItem(WELCOMED, "1"); } catch { /* it shows again next time */ } setOpen(false); }}>Got it</button>
+        <p className="text-sm text-slate-600 dark:text-slate-300">You can read this again under Help, at the top.</p>
+      </div>
+    </section>
+  );
+}
 
 function Todo({ row }: { row: TodoRow }) {
   const client = useQueryClient();
@@ -25,30 +44,32 @@ function Todo({ row }: { row: TodoRow }) {
   });
   const seenBy = [...new Set(row.alerts.filter((a) => a.seen_by).map((a) => personName(a.seen_by)))].join(", ");
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 border-t border-slate-100 py-3.5 first:border-t-0 dark:border-slate-800">
+    <li className="flex flex-col gap-3 border-t border-slate-100 py-4 first:border-t-0 first:pt-0 last:pb-0 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 max-w-prose">
-        <div className="flex flex-wrap items-center gap-2">
-          <Status tone={row.tone}>{row.label}</Status>
-          <span className="break-words font-semibold text-slate-900 dark:text-white">{row.title}</span>
-        </div>
-        {row.lines.length ? <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{row.lines.join(". ")}</p> : null}
+        <Status tone={row.tone}>{row.label}</Status>
+        <p className="mt-1.5 break-words text-base font-semibold text-slate-900 dark:text-white">{row.title}</p>
+        {row.lines.length ? <p className="mt-0.5 break-words text-sm text-slate-600 dark:text-slate-300">{row.lines.join(". ")}</p> : null}
         {row.alerts.length ? (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Started <When at={row.alerts[0].first_seen} />{seenBy ? `. Seen by ${seenBy}` : ""}
           </p>
         ) : null}
-        {seen.error ? <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-400">{(seen.error as Error).message}</p> : null}
+        {unseen.length || row.billing ? (
+          <p className="mt-1.5 flex flex-wrap gap-x-5 text-sm">
+            {unseen.length ? <button type="button" className={opsLink} disabled={seen.isPending} onClick={() => seen.mutate()}>Mark as seen</button> : null}
+            {row.billing ? <Link to="/admin/billing" className={opsLink} aria-label={`Task for ${row.title}`}>See the task</Link> : null}
+          </p>
+        ) : null}
+        {seen.error ? <p role="alert" className="mt-1 text-sm text-rose-700 dark:text-rose-400">{(seen.error as Error).message}</p> : null}
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        {unseen.length ? <button type="button" className={opsBtnGhost} disabled={seen.isPending} onClick={() => seen.mutate()}>Mark as seen</button> : null}
-        {row.billing ? <Link to="/admin/billing" className={opsLink} aria-label={`Billing task for ${row.title}`}>Billing task</Link> : null}
-        <Link to={row.to} className={opsLink} aria-label={`Open ${row.title}`}>Open</Link>
-      </div>
+      <Link to={row.to} className={`${opsBtnGhost} shrink-0 sm:min-w-40`} aria-label={`${row.button}: ${row.title}`}>{row.button}</Link>
     </li>
   );
 }
 
 export default function TodayPage({ side = "business" }: { side?: Side }) {
+  const [all, setAll] = useState(false);
+  const [numbers, setNumbers] = useState(false);
   const { data: d, error, refetch } = useQuery({
     queryKey: ["ops-today"], queryFn: () => opsGet<Today>("today"), refetchInterval: 60_000,
   });
@@ -61,47 +82,78 @@ export default function TodayPage({ side = "business" }: { side?: Side }) {
   const rows = todoRows(d, side);
   const elsewhere = urgentElsewhere(d, side);
   const moreTasks = side === "business" ? d.billing_todo_count - d.billing_todo.length : 0;
+  // A service nobody checked has no alert: without this the page would say so and give nowhere to go.
+  const doubt = side === "technology" && !rows.length ? doubts(d) : [];
 
   return (
     <div className={opsWide}>
-      <PageHeader title={headline(d, side)}>
-        {SIDES[side].label} today. Updated {when(d.updated_at)}, and again every minute.
-      </PageHeader>
+      <PageHeader title={headline(d, side)}>Updated {when(d.updated_at)}, and again every minute.</PageHeader>
+
+      {side === "business" ? <Welcome /> : null}
 
       {elsewhere ? (
-        <Link to={elsewhere.to} className="flex items-center gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-100 dark:hover:bg-rose-950">
+        <Link to={elsewhere.to} className="flex items-center gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-base font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-100 dark:hover:bg-rose-950">
           <XCircle className="h-5 w-5 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">{side === "business" ? "Technology" : "Business"} problem: {elsewhere.text}</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
         </Link>
       ) : null}
 
-      <div className={`grid gap-3 ${side === "business" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-        {sideVerdicts(d, side).map((v) => (
-          <Link key={v.area} to={v.to} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[var(--ops-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ops-ink)] dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-900 dark:text-white">{v.area}</span>
-              <Status tone={v.tone}>{v.word}</Status>
-            </div>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{v.reason}</p>
-          </Link>
-        ))}
-      </div>
-
-      {rows.length ? (
-        <Section title="Needs your attention" note={side === "business" ? "One line per business, the most urgent first." : "The most urgent first."}>
-          <ul>{rows.slice(0, SHOWN).map((row) => <Todo key={row.key} row={row} />)}</ul>
+      {rows.length || doubt.length ? (
+        <Section title="What to do" note="The most urgent first.">
+          <ul>
+            {(all ? rows : rows.slice(0, SHOWN)).map((row) => <Todo key={row.key} row={row} />)}
+            {doubt.map((v) => <Todo key={v.area} row={{ key: v.area, tone: v.tone === "bad" ? "bad" : "warn", label: v.word, title: v.reason, lines: [], to: v.to, button: "Take a look", billing: false, alerts: [] }} />)}
+          </ul>
           {rows.length > SHOWN || moreTasks > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-              {rows.length > SHOWN ? <Link to={side === "business" ? "/admin/tenants" : "/admin/alerts"} className={opsLink}>{rows.length - SHOWN} more</Link> : null}
-              {moreTasks > 0 ? <Link to="/admin/billing" className={opsLink}>{plural(moreTasks, "more billing task")}</Link> : null}
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+              {rows.length > SHOWN ? <button type="button" className={opsLink} aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${rows.length - SHOWN} more`}</button> : null}
+              {moreTasks > 0 ? <Link to="/admin/billing" className={opsLink}>{plural(moreTasks, "more task")}</Link> : null}
             </div>
           ) : null}
         </Section>
       ) : null}
 
+      <Section title="This week">
+        {side === "business" ? (
+          <Stats>
+            <Stat label="Businesses using Mizan" value={`${count(customers.used_7d)} of ${count(customers.tenants - customers.switched_off)}`} to="/admin/tenants" meaning="At least one person used it in the last 7 days." />
+            <Stat label="People using Mizan" value={count(used["7"].people)} to="/admin/users" meaning={`Out of ${count(people.total)} with an account.`} />
+            <Stat label="WhatsApp messages delivered" value={week.total ? percent(week.delivered_pct) : "None sent"} to="/admin/messages" tone={week.failed ? "warn" : undefined}
+              meaning={week.total ? `${count(week.total)} sent, ${count(week.failed)} failed.` : "Mizan sent no message in 7 days."} />
+            {money.charging_on
+              ? <Stat label="Waiting to be paid" value={mad(money.unpaid_ttc)} to="/admin/billing" tone={money.overdue_count ? "bad" : undefined} meaning={money.overdue_count ? `${mad(money.overdue_ttc)} of it is overdue.` : "Nothing overdue."} />
+              : <Stat label="Messages answered by Miya" value={count(miya.turns)} to="/admin/agent/conversations" meaning={miya.turns ? `From ${plural(miya.people, "person", "people")}. ${count(miya.failed)} failed.` : "Nobody wrote to Miya."} />}
+          </Stats>
+        ) : (
+          <Stats>
+            <Stat label="Miya's answers that worked" value={miya.turns ? percent(miya.worked_pct) : "None"} to="/admin/agent/errors" tone={miya.failed ? "warn" : undefined} meaning={miya.turns ? `${count(miya.failed)} of ${count(miya.turns)} failed.` : "Nobody wrote to Miya."} />
+            <Stat label="Usual answer time" value={duration(miya.p50_ms)} to="/admin/agent/quality" meaning="Half of the answers are faster than this." />
+            <Stat label="Failed requests, 24 hours" value={system.recording_since ? count(system.failed_24h) : "Not recorded yet"} tone={system.failed_24h ? "bad" : undefined} to="/admin/errors" meaning={`Out of ${count(system.requests_24h)}.`} />
+            <Stat label="Background jobs working" value={`${count(system.jobs.total - system.jobs.failed - system.jobs.late)} of ${count(system.jobs.total)}`} to="/admin/jobs" tone={system.jobs.failed + system.jobs.late ? "bad" : undefined} meaning="Work Mizan does by itself, such as reminders." />
+          </Stats>
+        )}
+      </Section>
+
+      <button type="button" className={opsBtnGhost} aria-expanded={numbers} onClick={() => setNumbers(!numbers)}>
+        {numbers ? "Hide the other numbers" : "See all numbers"}
+        <ChevronDown className={`h-4 w-4 ${numbers ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+
+      {!numbers ? null : <>
+      <Section title="Each area at a glance">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {sideVerdicts(d, side).map((v) => (
+            <li key={v.area} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+              <Link to={v.to} className={`${opsLink} w-28`}>{v.area}</Link>
+              <Status tone={v.tone}>{v.word}</Status>
+              <span className="text-sm text-slate-600 dark:text-slate-300">{v.reason}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
       {side === "business" ? <>
-      <Section title="Money" note="In Moroccan dirhams, from your module prices and the invoices you issued.">
+      {money.charging_on ? <Section title="Money" note="In Moroccan dirhams, from your module prices and the invoices you issued.">
         <Stats>
           <Stat label="Expected each month" value={mad(money.expected_monthly_ht)} to="/admin/revenue"
             meaning={`Before tax, from ${plural(money.billed_tenants, "billed customer")}. Trials are not included.`} />
@@ -111,7 +163,7 @@ export default function TodayPage({ side = "business" }: { side?: Side }) {
           <Stat label="Possible each month" value={mad(money.possible_monthly_ht)} to="/admin/revenue"
             meaning={`Not revenue: what ${plural(money.waiting_tenants, "customer")} on trial or not billed would pay, before tax.`} />
         </Stats>
-      </Section>
+      </Section> : null}
 
       <Section title="Customers and people" note="Used Mizan means the person wrote to Miya, clocked in, or opened the web app.">
         <Stats>
@@ -134,7 +186,7 @@ export default function TodayPage({ side = "business" }: { side?: Side }) {
             <OpsChart title="Customers, by month" rows={d.growth} x="month" xLabel={monthLabel} series={[{ key: "tenants", label: "Customers" }]} format={count} kind="lines" />
           </div>
         </div>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           Accounts that still exist today, by the month they joined. Deleted ones are not in the past months either.
         </p>
       </Section>
@@ -178,6 +230,7 @@ export default function TodayPage({ side = "business" }: { side?: Side }) {
             tone={system.jobs.failed + system.jobs.late ? "bad" : undefined} meaning={`Without a problem. ${count(system.jobs.failed)} failing, ${count(system.jobs.late)} stopped.`} />
         </Stats>
       </Section>
+      </>}
       </>}
     </div>
   );

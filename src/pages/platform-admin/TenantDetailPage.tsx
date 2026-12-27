@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import TenantSnapshot from "@/components/platform-admin/TenantSnapshot";
 import TenantModuleBilling from "@/components/platform-admin/TenantModuleBilling";
 import TenantAgencyStatus from "@/components/platform-admin/TenantAgencyStatus";
@@ -8,13 +8,18 @@ import { platformApi } from "@/lib/platformApi";
 import { Loader2, LogIn, Trash2 } from "lucide-react";
 import { plural, when } from "@/lib/opsFormat";
 import { personName, plainWord } from "@/lib/opsPeople";
-import { OpsTable, Section, Status } from "@/components/platform-admin/opsUi";
+import { ConfirmDialog } from "@/components/platform-admin/OpsDialog";
+import { Choice, OpsTable, PageState, Section, Status } from "@/components/platform-admin/opsUi";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import { startImpersonation } from "@/lib/impersonation";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
-import { opsBtnGhost, opsBtnPrimary, opsCard, opsInput, opsLink, opsPage, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
+import { opsBad, opsBtnGhost, opsBtnPrimary, opsGood, opsLink, opsPage, opsTitle } from "@/components/platform-admin/opsStyles";
 
 const STAFF_PAGE_SIZE = 15;
+type TabId = "overview" | "people" | "modules" | "activity";
+const TABS: { value: TabId; label: string }[] = [
+  { value: "overview", label: "Overview" }, { value: "people", label: "People" }, { value: "modules", label: "Modules" }, { value: "activity", label: "Activity" },
+];
 
 export default function TenantDetailPage() {
   const { id = "" } = useParams();
@@ -22,10 +27,11 @@ export default function TenantDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [staffPage, setStaffPage] = useState(1);
-  const [purgeOpen, setPurgeOpen] = useState(false);
-  const [purgeConfirmName, setPurgeConfirmName] = useState("");
+  const [asking, setAsking] = useState<"suspend" | "delete" | null>(null);
+  const [params, setParams] = useSearchParams();
+  const tab: TabId = TABS.find((t) => t.value === params.get("tab"))?.value ?? "overview";
 
-  const { data, isLoading } = useQuery({
+  const { data, error: loadError, refetch } = useQuery({
     queryKey: ["platform-tenant", id],
     queryFn: () => platformApi.tenant(id),
     enabled: !!id,
@@ -35,25 +41,21 @@ export default function TenantDetailPage() {
     mutationFn: (suspended: boolean) => platformApi.patchTenant(id, { suspended }),
     onSuccess: (_res, suspended) => {
       setError(null);
-      setOkMsg(suspended ? "Business suspended. Its briefings, reminders and recurring tasks stop. Its people can still sign in." : "Business active again.");
+      setAsking(null);
+      setOkMsg(suspended ? "Business suspended. Its briefings, reminders and recurring tasks stop. Its people can still sign in." : "Business open again.");
       qc.invalidateQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
       qc.invalidateQueries({ queryKey: ["ops-tenants"] });
       qc.invalidateQueries({ queryKey: ["ops-tenant", id] });
       qc.invalidateQueries({ queryKey: ["ops-today"] });
     },
-    onError: (e: Error) => {
-      setOkMsg(null);
-      setError(e.message);
-    },
   });
 
   const purgeTenant = useMutation({
-    mutationFn: () => platformApi.deleteTenant(id, { confirm_name: purgeConfirmName.trim() }),
+    mutationFn: (name: string) => platformApi.deleteTenant(id, { confirm_name: name }),
     onSuccess: () => {
       setError(null);
-      setPurgeOpen(false);
-      setPurgeConfirmName("");
+      setAsking(null);
       qc.removeQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
       qc.invalidateQueries({ queryKey: ["ops-tenants"] });
@@ -62,10 +64,6 @@ export default function TenantDetailPage() {
       qc.invalidateQueries({ queryKey: ["platform-users"] });
       qc.invalidateQueries({ queryKey: ["platform-overview"] });
       window.location.replace("/admin/tenants");
-    },
-    onError: (e: Error) => {
-      setOkMsg(null);
-      setError(e.message);
     },
   });
 
@@ -102,146 +100,61 @@ export default function TenantDetailPage() {
     return staff.slice(start, start + STAFF_PAGE_SIZE);
   }, [staff, staffPage]);
 
-  if (isLoading || !data) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
-      </div>
-    );
-  }
+  if (!data || loadError) return <div className={opsPage}><PageState error={loadError} onRetry={refetch} /></div>;
 
+  const owner = data.owner ? personName(data.owner.first_name, data.owner.last_name) : "No owner account";
   return (
     <div className={opsPage}>
       <OpsBackNav to="/admin/tenants" label="Businesses" />
 
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h2 className={opsTitle}>{data.name}</h2>
-          <p className={opsSubtitle}>{data.email}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-semibold">
-            {data.suspended ? (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                Suspended
-              </span>
-            ) : null}
-            {!data.suspended ? (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                Active
-              </span>
-            ) : null}
-          </div>
+          <div className="mt-2"><Status tone={data.suspended ? "warn" : "ok"}>{data.suspended ? "Suspended" : "Open"}</Status></div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={impersonate.isPending}
-            onClick={() => {
-              setError(null);
-              impersonate.mutate();
-            }}
-            className={opsBtnPrimary}
-            aria-label="Enter as tenant"
-            data-testid="enter-as-tenant"
-          >
-            {impersonate.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <LogIn className="h-4 w-4" />
-            )}
-            Enter as tenant
-          </button>
-          <button type="button" disabled={suspend.isPending} onClick={() => suspend.mutate(!data.suspended)} className={opsBtnGhost}>
-            {data.suspended ? "Unsuspend" : "Suspend"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setOkMsg(null);
-              setPurgeConfirmName("");
-              setPurgeOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-950/60"
-          >
-            <Trash2 className="h-4 w-4" />
-            Delete permanently
-          </button>
-        </div>
+        <button type="button" disabled={impersonate.isPending} onClick={() => { setError(null); impersonate.mutate(); }} className={opsBtnPrimary}
+          title="See Mizan exactly as this business sees it" data-testid="enter-as-tenant">
+          {impersonate.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <LogIn className="h-4 w-4" aria-hidden />}
+          Open their Mizan
+        </button>
       </header>
 
-      {purgeOpen ? (
-        <section
-          className="rounded-xl border border-rose-200 bg-rose-50/80 p-5 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/30"
-          role="dialog"
-          aria-labelledby="purge-tenant-title"
-        >
-          <h3 id="purge-tenant-title" className="text-sm font-semibold text-rose-900 dark:text-rose-100">
-            Permanently delete this business?
-          </h3>
-          <p className="mt-2 text-sm text-rose-800/90 dark:text-rose-200/90">
-            This removes the business, all staff accounts, operational data, agent history, and billing rows tied to
-            this business. Emails and WhatsApp numbers can be used to sign up again. This cannot be undone.
-          </p>
-          <label className="mt-4 block text-sm text-slate-700 dark:text-slate-300">
-            Type <span className="font-semibold text-slate-900 dark:text-white">{data.name}</span> to confirm
-            <input
-              value={purgeConfirmName}
-              onChange={(e) => setPurgeConfirmName(e.target.value)}
-              className={`${opsInput} mt-2 w-full max-w-md`}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={purgeTenant.isPending || !purgeConfirmName.trim()}
-              onClick={() => purgeTenant.mutate()}
-              className="inline-flex items-center gap-2 rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
-            >
-              {purgeTenant.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Delete everything
-            </button>
-            <button
-              type="button"
-              disabled={purgeTenant.isPending}
-              onClick={() => setPurgeOpen(false)}
-              className={opsBtnGhost}
-            >
-              Cancel
-            </button>
-          </div>
-        </section>
+      <Choice<TabId> label="About this business" value={tab} onChange={(id) => setParams(id === "overview" ? {} : { tab: id }, { replace: true })} options={TABS} />
+
+      {okMsg ? <p role="status" className={opsGood}>{okMsg}</p> : null}
+      {error ? <p role="alert" className={opsBad}>{error}</p> : null}
+
+      {tab === "overview" ? (
+        <>
+          <TenantSnapshot id={id} people={staff} part="overview" />
+          <Section title="Details">
+            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Info label="Owner" link={data.owner ? `/admin/users/${data.owner.id}` : undefined}>{owner}</Info>
+              <Info label="Email">{data.email || "Not given"}</Info>
+              <Info label="Setup">{data.onboarding_done ? "Finished" : "Not finished"}</Info>
+              <Info label="Joined">{when(data.created_at)}</Info>
+              <Info label="Country and currency">{[data.country_code, data.currency].filter(Boolean).join(", ") || "Not given"}</Info>
+              <Info label="Time zone">{data.timezone || "Not given"}</Info>
+              <Info label="Till">{!data.pos_provider || data.pos_provider === "NONE" ? "Not connected" : plainWord(data.pos_provider)}</Info>
+              <Info label="Address">{data.address || "Not given"}</Info>
+            </dl>
+          </Section>
+          <Section title="Close this account" note="Two different things: a pause you can undo, and a deletion you cannot.">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <Closing title={data.suspended ? "Open it again" : "Suspend"} text={data.suspended ? "Briefings, reminders and recurring tasks start again." : "Briefings, reminders and recurring tasks stop. Its people can still sign in, and nothing is deleted."}>
+                <button type="button" className={opsBtnGhost} onClick={() => { suspend.reset(); setAsking("suspend"); }}>{data.suspended ? "Open again" : "Suspend"}</button>
+              </Closing>
+              <Closing title="Delete for good" text="Removes the business, its people and everything they recorded. It cannot be brought back.">
+                <button type="button" className={`${opsBtnGhost} text-rose-800 dark:text-rose-300`} onClick={() => { purgeTenant.reset(); setAsking("delete"); }}><Trash2 className="h-4 w-4" aria-hidden />Delete</button>
+              </Closing>
+            </div>
+          </Section>
+        </>
       ) : null}
 
-      {okMsg ? (
-        <p className="text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50 rounded-lg px-3 py-2">
-          {okMsg}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="text-sm text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/50 rounded-lg px-3 py-2">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Info label="Owner" value={data.owner ? personName(data.owner.first_name, data.owner.last_name) : "No owner account"} link={data.owner ? `/admin/users/${data.owner.id}` : undefined} />
-        <Info label="Setup" value={data.onboarding_done ? "Finished" : "Not finished"} />
-        <Info label="Joined" value={when(data.created_at)} />
-        <Info label="Country and currency" value={[data.country_code, data.currency].filter(Boolean).join(", ") || "Not given"} />
-        <Info label="Time zone" value={data.timezone || "Not given"} />
-        <Info label="Till" value={!data.pos_provider || data.pos_provider === "NONE" ? "Not connected" : plainWord(data.pos_provider)} />
-        <Info label="Address" value={data.address || "Not given"} />
-      </div>
-
-      <TenantSnapshot id={id} people={staff} />
-      <TenantModuleBilling restaurantId={id} />
-      <TenantAgencyStatus tenantId={id} restaurantType={data?.restaurant_type} />
-
-      {staff.length > 0 ? (
+      {tab === "people" ? (
         <Section title={plural(staff.length, "person", "people")}>
-          <OpsTable rows={staffRows} rowKey={(u) => u.id} empty="Nobody yet." columns={[
+          <OpsTable rows={staffRows} rowKey={(u) => u.id} empty="Nobody has an account here yet." columns={[
             { head: "Person", cell: (u) => <Link to={`/admin/users/${u.id}`} className={opsLink}>{personName(u.first_name, u.last_name)}</Link> },
             { head: "Role", cell: (u) => plainWord(u.role) },
             { head: "Account", cell: (u) => <Status tone={u.is_active ? "ok" : "off"}>{u.is_active ? "Active" : "Disabled"}</Status> },
@@ -250,17 +163,43 @@ export default function TenantDetailPage() {
         </Section>
       ) : null}
 
+      {tab === "modules" ? <><TenantModuleBilling restaurantId={id} /><TenantAgencyStatus tenantId={id} restaurantType={data.restaurant_type} /></> : null}
+      {tab === "activity" ? <TenantSnapshot id={id} people={staff} part="activity" /> : null}
+
+      {asking === "suspend" ? (
+        <ConfirmDialog title={data.suspended ? `Open ${data.name} again?` : `Suspend ${data.name}?`} action={data.suspended ? "Open again" : "Suspend"} danger={!data.suspended}
+          busy={suspend.isPending} error={suspend.error} onConfirm={() => suspend.mutate(!data.suspended)} onClose={() => setAsking(null)}>
+          <p>{data.suspended ? "Its briefings, reminders and recurring tasks start again." : "Its briefings, reminders and recurring tasks stop. Its people can still sign in. You can open it again at any time."}</p>
+        </ConfirmDialog>
+      ) : null}
+      {asking === "delete" ? (
+        <ConfirmDialog title="Delete this business for good?" action="Delete everything" danger typeToConfirm={data.name}
+          busy={purgeTenant.isPending} error={purgeTenant.error} onConfirm={(name) => purgeTenant.mutate(name)} onClose={() => setAsking(null)}>
+          <p>This removes the business, {plural(staff.length, "account")}, everything they recorded, their chats with Miya and their invoices. This cannot be undone.</p>
+          <p>Their emails and WhatsApp numbers can be used to sign up again.</p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }
 
-function Info({ label, value, link }: { label: string; value: string; link?: string }) {
+function Closing({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className={`${opsCard} px-4 py-3`}>
-      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-        {label}
-      </p>
-      {link ? <Link to={link} className={`mt-1 block text-sm ${opsLink}`}>{value}</Link> : <p className="mt-1 text-sm text-slate-900 dark:text-slate-100 break-words">{value}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 max-w-prose">
+        <h4 className="font-semibold text-slate-900 dark:text-white">{title}</h4>
+        <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{text}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Info({ label, link, children }: { label: string; link?: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="mt-0.5 break-words text-slate-900 dark:text-slate-100">{link ? <Link to={link} className={opsLink}>{children}</Link> : children}</dd>
     </div>
   );
 }

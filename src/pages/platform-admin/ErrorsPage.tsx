@@ -26,11 +26,11 @@ export default function ErrorsPage() {
         Mistakes in Mizan's own code, on the server and in background work. The same error is shown once with how often it happened. Names, phone numbers and keys are removed.
       </PageHeader>
       <Section title={open === "1" ? "Not fixed yet" : "Every error, last 90 days"}>
-        <OpsTable rows={d.results} rowKey={(e) => e.id} busy={isFetching} empty="No errors recorded." columns={[
+        <OpsTable rows={d.results} rowKey={(e) => e.id} busy={isFetching} empty={open === "1" ? "Nothing to fix. No server error is waiting." : "No errors in 90 days."} columns={[
           { head: "Error", className: "md:max-w-md", cell: (e) => (
             <div className="space-y-1">
               <p className="break-words font-semibold text-slate-900 dark:text-white">{e.title}</p>
-              {e.exception ? <p className="break-words text-xs">{e.exception}</p> : null}
+              {e.exception ? <p className="break-words text-sm">{e.exception}</p> : null}
               <p className={`${opsMuted} break-all`}>{e.location}</p>
               {e.trace ? <More label="Where in the code"><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800">{e.trace}</pre></More> : null}
             </div>
@@ -44,7 +44,7 @@ export default function ErrorsPage() {
             : <button type="button" className={opsBtnGhost} disabled={fix.isPending} onClick={() => fix.mutate(e.id)}>Mark as fixed</button> },
         ]} />
         <OpsPagination page={d.page} pageSize={d.page_size} total={d.count} onPageChange={setPage} />
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">An error marked as fixed comes back here if it happens again.</p>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">An error marked as fixed comes back here if it happens again.</p>
       </Section>
     </div>
   );

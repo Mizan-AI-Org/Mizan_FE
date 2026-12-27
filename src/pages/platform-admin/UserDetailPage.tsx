@@ -6,6 +6,7 @@ import { KeyRound, Loader2, Unlock } from "lucide-react";
 import { when } from "@/lib/opsFormat";
 import { channelName, personName, plainWord } from "@/lib/opsPeople";
 import { OpsTable, Section } from "@/components/platform-admin/opsUi";
+import { ConfirmDialog } from "@/components/platform-admin/OpsDialog";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import UserBusinesses from "@/components/platform-admin/UserBusinesses";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
@@ -18,6 +19,7 @@ export default function UserDetailPage() {
   const navigate = useNavigate();
   const { me } = useOutletContext<{ me: PlatformMe }>();
   const qc = useQueryClient();
+  const [asking, setAsking] = useState<"deactivate" | "admin" | null>(null);
   const [showReset, setShowReset] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -175,7 +177,11 @@ export default function UserDetailPage() {
             type="button"
             className={opsBtnGhost}
             disabled={busy}
-            onClick={() => patch.mutate({ is_active: !data.is_active })}
+            onClick={() => {
+              if (!data.is_active) return patch.mutate({ is_active: true });
+              patch.reset();
+              setAsking("deactivate");
+            }}
           >
             {data.is_active ? "Deactivate" : "Activate"}
           </button>
@@ -184,14 +190,12 @@ export default function UserDetailPage() {
               type="button"
               className={opsBtnGhost}
               disabled={busy}
-              onClick={() =>
-                patch.mutate({
-                  is_platform_operator: !data.is_platform_operator,
-                  is_staff: !data.is_platform_operator,
-                })
-              }
+              onClick={() => {
+                patch.reset();
+                setAsking("admin");
+              }}
             >
-              {data.is_platform_operator ? "Revoke ops access" : "Grant ops access"}
+              {data.is_platform_operator ? "Remove from this admin" : "Let them open this admin"}
             </button>
           ) : null}
         </div>
@@ -211,7 +215,7 @@ export default function UserDetailPage() {
       {showReset ? (
         <section className={`${opsCard} p-5 space-y-4 max-w-lg`}>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Set new password</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Min 8 characters with upper, lower, digit, and special character (for admin roles).
           </p>
           <label className="block space-y-1.5">
@@ -280,7 +284,7 @@ export default function UserDetailPage() {
         <Info label="Account" value={data.is_active ? "Active" : "Disabled"} />
         <Info label="Sign-in" value={locked ? "Locked for 15 minutes after too many wrong passwords" : "Not locked"} tone={locked ? "danger" : undefined} />
         <Info label="Wrong passwords, last 15 minutes" value={String(data.failed_login_attempts ?? 0)} />
-        <Info label="Can open this admin" value={data.is_platform_operator ? (data.is_superuser ? "Yes, as superuser" : "Yes") : "No"} />
+        <Info label="Can open this admin" value={data.is_platform_operator ? (data.is_superuser ? "Yes, with full access" : "Yes") : "No"} />
         <Info label="Joined" value={when(data.created_at)} />
       </div>
 
@@ -289,7 +293,7 @@ export default function UserDetailPage() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Activity</h3>
-          <Link to="/admin/audit" className={`text-xs ${opsLink}`}>All admin activity</Link>
+          <Link to="/admin/audit" className={`text-sm ${opsLink}`}>All admin activity</Link>
         </div>
         <OpsDateRangeFilter
           dateFrom={activityDateFrom}
@@ -320,6 +324,19 @@ export default function UserDetailPage() {
         ]} />
         <OpsPagination page={turnsPage} pageSize={TURNS_PAGE_SIZE} total={agentTurns?.count ?? 0} onPageChange={setTurnsPage} />
       </Section>
+      {asking ? (
+        <ConfirmDialog danger={asking === "deactivate" || !!data.is_platform_operator} busy={patch.isPending} error={patch.error} onClose={() => setAsking(null)}
+          title={asking === "deactivate" ? "Stop this person from signing in?" : data.is_platform_operator ? "Remove this person from the admin?" : "Let this person open the admin?"}
+          action={asking === "deactivate" ? "Deactivate" : data.is_platform_operator ? "Remove access" : "Give access"}
+          onConfirm={() => patch.mutate(
+            asking === "deactivate" ? { is_active: false } : { is_platform_operator: !data.is_platform_operator, is_staff: !data.is_platform_operator },
+            { onSuccess: () => setAsking(null) },
+          )}>
+          <p>{asking === "deactivate" ? "They cannot use the app until you activate them again. Nothing they recorded is deleted."
+            : data.is_platform_operator ? "They will no longer be able to open this admin."
+            : "They will see every business, its people and its chats. Only do this for someone on the Mizan team."}</p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

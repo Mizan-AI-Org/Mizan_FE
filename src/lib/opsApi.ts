@@ -29,10 +29,22 @@ export type TenantMoney = {
   locations: number; balance_ttc: number; overdue_ttc: number; trial_ends_at: string | null; next_invoice_at: string | null;
 };
 export type Revenue = {
+  /** False while nobody is billed. */
+  charging_on: boolean;
   currency: string; expected_monthly_ht: number; billed_tenants: number; possible_monthly_ht: number;
   waiting_tenants: number; invoiced_month_ttc: number; collected_month_ttc: number; collected_all_ttc: number;
   unpaid_ttc: number; unpaid_count: number; overdue_ttc: number; overdue_count: number; reported_count: number;
   by_state: { state: string; label: string; count: number; monthly_ht: number }[];
+};
+
+/** How much a business uses Mizan, apart from any problem it has. */
+export type Use = "using" | "stopped" | "never" | "new" | "closed";
+export type Charging = {
+  on: boolean; changed_at: string | null; changed_by: string; businesses: number; trial_days: number;
+  first_invoice_on: string; provider: string;
+};
+export type FoundInAdmin = {
+  businesses: { id: string; name: string }[]; people: { id: string; name: string; is_active: boolean; business: string }[];
 };
 
 export type Health = "good" | "watch" | "risk" | "off";
@@ -50,7 +62,7 @@ export type Today = Stamp & {
   money: Revenue;
   customers: {
     tenants: number; switched_off: number; used_7d: number;
-    attention: { id: string; name: string; health: Health; reasons: string[]; last_used_at: string | null }[];
+    attention: { id: string; name: string; health: Health; use?: Use; reasons: string[]; last_used_at: string | null }[];
     people: {
       total: number; owners: number; managers: number; staff: number; disabled: number; without_business: number;
       operators: number;
@@ -72,7 +84,7 @@ export type OpsTenant = {
   people_used_7d: number; last_used_at: string | null;
   locations: { id: string; name: string; is_primary: boolean; is_active: boolean }[];
   miya_turns_7d: number; miya_failed_7d: number; messages_7d: number; messages_failed_7d: number; ai_usd_30d: number;
-  money: TenantMoney; health: Health; reasons: string[];
+  money: TenantMoney; health: Health; use: Use; reasons: string[];
 };
 export type OpsTenantDetail = OpsTenant & Stamp & {
   used: Record<"1" | "7" | "30", Used>; messages_30d: MessageCounts; miya_30d: MiyaSummary; alerts: OpsAlert[];
@@ -95,10 +107,10 @@ export type MiyaPerformance = Stamp & MiyaSummary & {
 };
 export type MiyaErrorRow = {
   id: string; created_at: string; code: string; label: string; restaurant_id: string; restaurant_name: string;
-  channel: string; user_name: string; input_text: string; conversation_id: string; total_ms: number;
+  channel: string; user_name: string; input_text: string; response_text: string; conversation_id: string; total_ms: number;
 };
 export type MiyaErrors = Paged<MiyaErrorRow> & {
-  since: string; days: number; failed: number; turns: number;
+  since: string; days: number; failed: number; corrected: number; turns: number;
   groups: {
     code: string; label: string; meaning: string; count: number; last_at: string;
     tenants: { id: string; name: string; count: number; people: number }[];

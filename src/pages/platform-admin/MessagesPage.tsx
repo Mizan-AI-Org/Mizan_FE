@@ -22,12 +22,12 @@ function MessageText({ id }: { id: string }) {
     queryKey: ["ops-message", id], queryFn: () => opsGet<OpsMessage>(`messages/${id}`), enabled: open, staleTime: Infinity,
   });
   if (!open) return <button type="button" className={opsBtnGhost} onClick={() => setOpen(true)}>Read the text</button>;
-  if (error) return <p className="text-xs text-rose-700 dark:text-rose-400">{(error as Error).message}</p>;
+  if (error) return <p className="text-sm text-rose-700 dark:text-rose-400">{(error as Error).message}</p>;
   if (isFetching || !data) return <p className={opsMuted}>Loading</p>;
   return (
     <div className="max-w-sm text-left">
-      <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800">{data.body || "The text is no longer kept."}</p>
-      <button type="button" className="mt-1 text-xs font-semibold text-[var(--ops-ink)] hover:underline" onClick={() => setOpen(false)}>Hide</button>
+      <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">{data.body || "The text is no longer kept."}</p>
+      <button type="button" className="mt-1 text-sm font-semibold text-[var(--ops-ink)] hover:underline" onClick={() => setOpen(false)}>Hide</button>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export default function MessagesPage() {
               series={[{ key: "rest", label: "Sent" }, { key: "failed", label: "Failed" }]} />
           </div>
         ) : null}
-        <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">What Meta charges for messages is not measured here. See it in your Meta Business account.</p>
+        <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">What Meta charges for messages is not measured here. See it in your Meta Business account.</p>
       </Section>
       <Section title="Each message">
         <div className="mb-4 flex flex-wrap items-end gap-2">
@@ -117,7 +117,7 @@ export default function MessagesPage() {
           { head: "Status", cell: (m) => (
             <div className="space-y-1">
               <Status tone={STATUS[m.status].tone}>{STATUS[m.status].word}</Status>
-              {m.reason ? <p className="max-w-xs text-xs text-slate-600 dark:text-slate-300">{m.reason}{m.will_retry ? ". Mizan will try again." : ""}</p> : null}
+              {m.reason ? <p className="max-w-xs text-sm text-slate-600 dark:text-slate-300">{m.reason}{m.will_retry ? ". Mizan will try again." : ""}</p> : null}
             </div>
           ) },
           { head: "Sent", cell: (m) => when(m.created_at) },
@@ -125,7 +125,7 @@ export default function MessagesPage() {
           { head: "Text", cell: (m) => <MessageText id={m.id} /> },
         ]} />
         <OpsPagination page={d.page} pageSize={d.page_size} total={d.count} onPageChange={(p) => { const next = new URLSearchParams(params); next.set("page", String(p)); setParams(next, { replace: true }); }} />
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">These are private messages. Opening a text is recorded in Admin activity.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">These are private messages. Opening a text is recorded in Admin activity.</p>
       </Section>
     </div>
   );

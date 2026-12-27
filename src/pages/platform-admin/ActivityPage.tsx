@@ -13,7 +13,7 @@ export function ActionDetail({ action }: { action: AdminAction }) {
   if (!rows.length) return null;
   return (
     <More label="What was sent">
-      <dl className="space-y-0.5 text-left text-xs">
+      <dl className="space-y-0.5 text-left text-sm">
         {rows.map(([k, v]) => <div key={k}><dt className="inline font-medium">{k.replace(/_/g, " ")}: </dt><dd className="inline break-words">{typeof v === "object" && v ? JSON.stringify(v) : String(v)}</dd></div>)}
       </dl>
     </More>

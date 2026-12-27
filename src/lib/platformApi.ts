@@ -1,3 +1,4 @@
+import type { Charging } from "@/lib/opsApi";
 import { API_BASE } from "@/lib/api";
 import type { BillingInvoiceRow, BillingOpsAlertRow, BillingOverview, BillingPaymentInstructions } from "@/lib/types";
 
@@ -334,6 +335,11 @@ export type PlatformAgentTurnDetail = PlatformAgentTurn & {
   request_id: string;
   run_metadata: Record<string, unknown>;
   user_feedback_text: string;
+  /** What went wrong and what it means, in plain words. Empty when the answer worked. */
+  problem?: string;
+  problem_meaning?: string;
+  /** It worked, but the text carries a correction. */
+  corrected?: boolean;
   capability_executions: Array<{
     id: string;
     capability_name: string;
@@ -583,6 +589,8 @@ export const platformApi = {
       method: "PUT",
       body: JSON.stringify({ prices }),
     }),
+  charging: () => platformFetch<Charging>("/billing/charging/"),
+  setCharging: (on: boolean) => platformFetch<Charging>("/billing/charging/", { method: "POST", body: JSON.stringify({ on }) }),
   billingProfile: () => platformFetch<BillingPaymentInstructions>("/billing/profile/"),
   updateBillingProfile: (body: BillingPaymentInstructions) =>
     platformFetch<BillingPaymentInstructions>("/billing/profile/", { method: "PUT", body: JSON.stringify(body) }),
@@ -639,7 +647,9 @@ export const platformApi = {
       restaurant_id: string | null;
       restaurant_name: string | null;
       channel: string;
+      /** Every answer in the chat. `turns` holds the newest ones, or the ones just before `before`. */
       turn_count: number;
+      has_more: boolean;
       turns: PlatformAgentTurn[];
     }>(`/agent/conversations/${encodeURIComponent(conversationId)}/${qs ? `?${qs}` : ""}`);
   },

@@ -5,7 +5,8 @@ import { opsGet, type Revenue, type Stamp, type TenantMoney } from "@/lib/opsApi
 import { count, mad, monthLabel, plural, when } from "@/lib/opsFormat";
 import { More, OpsTable, PageHeader, PageState, Section, Stat, Stats, Status, opsWide, type Tone } from "@/components/platform-admin/opsUi";
 import { OpsChart } from "@/components/platform-admin/OpsCharts";
-import { opsLink } from "@/components/platform-admin/opsStyles";
+import { ChargingSwitch } from "@/components/platform-admin/ChargingSwitch";
+import { opsBtnGhost, opsLink } from "@/components/platform-admin/opsStyles";
 
 type Data = Revenue & Stamp & { months: { month: string; invoiced_ttc: number; collected_ttc: number }[]; tenants: TenantMoney[] };
 
@@ -22,9 +23,18 @@ export default function RevenuePage() {
   if (!d || error) return <div className={opsWide}><PageState error={error} onRetry={refetch} /></div>;
   return (
     <div className={opsWide}>
-      <PageHeader title="Revenue" updatedAt={d.updated_at}>
-        What Mizan earns, what is owed, and who is not billed yet. All in Moroccan dirhams (MAD).
+      <PageHeader title="Money" updatedAt={d.updated_at}>
+        {d.charging_on ? "Charging, what Mizan earns, and what is owed. All in Moroccan dirhams (MAD)." : "Mizan is free for everyone until you turn charging on."}
       </PageHeader>
+      <ChargingSwitch />
+      {!d.charging_on ? (
+        <Section title="Get ready" note="You can prepare these now. Customers do not see them while charging is off.">
+          <div className="flex flex-wrap gap-3">
+            <Link to="/admin/billing?tab=prices" className={opsBtnGhost}>Check your prices</Link>
+            <Link to="/admin/billing?tab=payment" className={opsBtnGhost}>Check your bank details</Link>
+          </div>
+        </Section>
+      ) : <>
       <Section title="Right now">
         <Stats>
           <Stat label="Expected each month" value={mad(d.expected_monthly_ht)} meaning={`Before tax, from ${plural(d.billed_tenants, "billed customer")}. A yearly plan counts as its price divided by 12.`} />
@@ -46,29 +56,30 @@ export default function RevenuePage() {
           { head: "Billing", cell: (t) => (
             <div className="space-y-1">
               <BillingState money={t} />
-              {t.trial_ends_at ? <p className="text-xs text-slate-500 dark:text-slate-400">Until {when(t.trial_ends_at)}</p> : null}
+              {t.trial_ends_at ? <p className="text-sm text-slate-500 dark:text-slate-400">Until {when(t.trial_ends_at)}</p> : null}
             </div>
           ) },
           { head: "What they have", cell: (t) => (
             <div>
               <p>{plural(t.modules, "paid module")}, {plural(t.locations, "location")}</p>
               <More label="Show the price">
-                <ul className="space-y-0.5 text-xs">{t.lines.map((l) => <li key={l.label}>{l.label}: {mad(l.monthly)}</li>)}</ul>
+                <ul className="space-y-0.5 text-sm">{t.lines.map((l) => <li key={l.label}>{l.label}: {mad(l.monthly)}</li>)}</ul>
               </More>
             </div>
           ) },
           { head: "Monthly value", right: true, cell: (t) => (
             <div>
               {mad(t.monthly_ht)}
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t.counts_as_revenue ? "Counted" : "Not counted"}{t.interval === "year" ? ", yearly plan" : ""}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.counts_as_revenue ? "Counted" : "Not counted"}{t.interval === "year" ? ", yearly plan" : ""}</p>
             </div>
           ) },
           { head: "Owes", right: true, cell: (t) => t.balance_ttc ? (
-            <div>{mad(t.balance_ttc)}{t.overdue_ttc ? <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{mad(t.overdue_ttc)} overdue</p> : null}</div>
+            <div>{mad(t.balance_ttc)}{t.overdue_ttc ? <p className="text-sm font-semibold text-rose-700 dark:text-rose-400">{mad(t.overdue_ttc)} overdue</p> : null}</div>
           ) : "Nothing" },
           { head: "Next invoice", cell: (t) => (t.next_invoice_at ? when(t.next_invoice_at) : "None planned") },
         ]} />
       </Section>
+      </>}
     </div>
   );
 }

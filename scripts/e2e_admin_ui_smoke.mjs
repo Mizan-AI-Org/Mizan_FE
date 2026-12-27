@@ -18,8 +18,8 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 // name, address, heading, side, lit tab ("" = the section has one page), may show contact details
 const PAGES = [
-  ["today", "/admin", "need|Nothing", "Business", ""], ["revenue", "/admin/revenue", "Revenue", "Business", "Revenue"],
-  ["billing", "/admin/billing", "Billing", "Business", "Billing"], ["tenants", "/admin/tenants", "Businesses", "Business", "Businesses"],
+  ["today", "/admin", "need|Nothing", "Business", ""], ["revenue", "/admin/revenue", "Money", "Business", "Overview"],
+  ["billing", "/admin/billing", "Prices and invoices", "Business", "Prices and invoices"], ["tenants", "/admin/tenants", "Businesses", "Business", "Businesses"],
   ["agencies", "/admin/agencies", "Agencies", "Business", "Agencies"], ["users", "/admin/users", "People", "Business", "People"],
   ["messages", "/admin/messages", "WhatsApp messages", "Business", "WhatsApp messages"],
   ["messages-failed", "/admin/messages?status=failed", "WhatsApp messages", "Business", "WhatsApp messages"],

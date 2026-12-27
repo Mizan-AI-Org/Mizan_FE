@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Check, Loader2, Plus, Trash2 } from "lucide-react";
 import { platformApi } from "@/lib/platformApi";
+import { plainWord } from "@/lib/opsPeople";
+import { MODULE_LABELS } from "@/lib/opsModules";
+import { ConfirmDialog } from "@/components/platform-admin/OpsDialog";
+import { Section } from "@/components/platform-admin/opsUi";
 import { formatMoney } from "@/components/onboarding/ModulePicker";
 import {
   opsBadgeDanger,
@@ -63,15 +67,15 @@ function CustomInvoiceForm({ restaurantId, onDone }: { restaurantId: string; onD
           </button>
         </div>
       ))}
-      <button type="button" className={`${opsBtnGhost} text-xs`} onClick={() => setLines([...lines, { label: "", quantity: "1", unitPrice: "" }])}>
+      <button type="button" className={`${opsBtnGhost} text-sm`} onClick={() => setLines([...lines, { label: "", quantity: "1", unitPrice: "" }])}>
         <Plus className="me-1 h-3.5 w-3.5" /> Add line
       </button>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="space-y-1 text-xs">
+        <label className="space-y-1 text-sm">
           <span className="block font-semibold">Due in (days)</span>
           <input className={`${opsInput} w-24`} type="number" min={0} max={90} value={dueDays} onChange={(e) => setDueDays(e.target.value)} />
         </label>
-        <label className="min-w-[200px] flex-1 space-y-1 text-xs">
+        <label className="min-w-[200px] flex-1 space-y-1 text-sm">
           <span className="block font-semibold">Note on the invoice (optional)</span>
           <input className={`${opsInput} w-full`} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
@@ -81,8 +85,8 @@ function CustomInvoiceForm({ restaurantId, onDone }: { restaurantId: string; onD
           Issue and send
         </button>
       </div>
-      <p className={`text-[11px] ${opsMuted}`}>Tax from the billing profile is added on top. The owner gets a WhatsApp/in-app notice.</p>
-      {create.error ? <p className="text-xs text-rose-600">{(create.error as Error).message}</p> : null}
+      <p className={`text-sm ${opsMuted}`}>Tax from the billing profile is added on top. The owner gets a WhatsApp/in-app notice.</p>
+      {create.error ? <p className="text-sm text-rose-600">{(create.error as Error).message}</p> : null}
     </div>
   );
 }
@@ -90,9 +94,11 @@ function CustomInvoiceForm({ restaurantId, onDone }: { restaurantId: string; onD
 function InvoiceLine({ inv, restaurantId }: { inv: BillingInvoiceRow; restaurantId: string }) {
   const qc = useQueryClient();
   const [reference, setReference] = useState(inv.reportedReference || "");
+  const [asking, setAsking] = useState(false);
   const act = useMutation({
     mutationFn: (action: "mark-paid" | "void") => platformApi.invoiceAction(inv.id, action, action === "mark-paid" ? { reference } : {}),
     onSuccess: () => {
+      setAsking(false);
       void qc.invalidateQueries({ queryKey: ["platform-tenant-billing", restaurantId] });
       void qc.invalidateQueries({ queryKey: ["platform-invoices"] });
     },
@@ -109,20 +115,25 @@ function InvoiceLine({ inv, restaurantId }: { inv: BillingInvoiceRow; restaurant
       {inv.status === "open" ? (
         <div className="flex flex-wrap items-center gap-2">
           {inv.reportedAt ? (
-            <span className="text-xs text-sky-700 dark:text-sky-300">
-              Tenant reported a transfer on {fmtDate(inv.reportedAt)}{inv.reportedNote ? `: ${inv.reportedNote}` : ""}. Check the bank.
+            <span className="text-sm text-sky-700 dark:text-sky-300">
+              They reported a transfer on {fmtDate(inv.reportedAt)}{inv.reportedNote ? `: ${inv.reportedNote}` : ""}. Check the bank.
             </span>
           ) : null}
-          <input className={`${opsInput} w-44 text-xs`} placeholder="Bank reference" value={reference}
+          <input className={`${opsInput} w-44 text-sm`} placeholder="Bank reference" value={reference}
                  onChange={(e) => setReference(e.target.value)} aria-label="Bank reference" />
-          <button type="button" className={`${opsBtnPrimary} text-xs`} disabled={act.isPending} onClick={() => act.mutate("mark-paid")}>
+          <button type="button" className={`${opsBtnPrimary} text-sm`} disabled={act.isPending} onClick={() => act.mutate("mark-paid")}>
             Mark paid
           </button>
-          <button type="button" className={`${opsBtnGhost} text-xs`} disabled={act.isPending} onClick={() => act.mutate("void")}>
-            Void
+          <button type="button" className={`${opsBtnGhost} text-sm`} disabled={act.isPending} onClick={() => { act.reset(); setAsking(true); }}>
+            Cancel invoice
           </button>
-          {act.error ? <span className="text-xs text-rose-600">{(act.error as Error).message}</span> : null}
+          {act.error ? <span className="text-sm text-rose-600">{(act.error as Error).message}</span> : null}
         </div>
+      ) : null}
+      {asking ? (
+        <ConfirmDialog title={`Cancel invoice ${inv.number}?`} action="Cancel this invoice" danger busy={act.isPending} error={act.error} onConfirm={() => act.mutate("void")} onClose={() => setAsking(false)}>
+          <p>This business will no longer owe {money(inv.total, inv.currency)}. This cannot be undone, but you can issue a new invoice.</p>
+        </ConfirmDialog>
       ) : null}
     </li>
   );
@@ -142,14 +153,26 @@ export default function TenantModuleBilling({ restaurantId }: { restaurantId: st
   const enable = useMutation({ mutationFn: () => platformApi.enableModuleBilling(restaurantId, Number(trialDays) || 0), onSuccess: store });
   const issue = useMutation({ mutationFn: () => platformApi.issueTenantInvoice(restaurantId), onSuccess: store });
 
+  if (data && !data.chargingOn) {
+    const on = data.selectedModules ?? [];
+    return (
+      <Section title={`Modules turned on: ${on.length}`} note={<>Mizan is free for this business while charging is off. <Link to="/admin/revenue" className={opsLink}>See charging</Link></>}>
+        {on.length ? (
+          <ul className="grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+            {on.map((key) => <li key={key} className="flex items-center gap-2 text-slate-800 dark:text-slate-100"><Check className="h-4 w-4 shrink-0 text-[var(--ops-ink)]" aria-hidden />{MODULE_LABELS[key] ?? plainWord(key)}</li>)}
+          </ul>
+        ) : <p className="text-slate-600 dark:text-slate-300">Only the basics. The owner chooses modules in their own settings.</p>}
+      </Section>
+    );
+  }
   return (
     <section className={`${opsCard} p-5 space-y-4`}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Billing</h3>
-          <p className={`mt-0.5 text-xs ${opsMuted}`}>Platform fee, modules and extra locations, before tax. Invoices are paid by bank transfer.</p>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Billing</h3>
+          <p className={`mt-0.5 text-sm ${opsMuted}`}>Platform fee, modules and extra locations, before tax. Invoices are paid by bank transfer.</p>
         </div>
-        <Link to="/admin/billing" className={`text-xs ${opsLink}`}>All invoices</Link>
+        <Link to="/admin/billing" className={`text-sm ${opsLink}`}>All invoices</Link>
       </div>
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[var(--ops-ink)]" /> : null}
       {error ? <p className="text-sm text-rose-600">{(error as Error).message}</p> : null}
@@ -167,7 +190,7 @@ export default function TenantModuleBilling({ restaurantId }: { restaurantId: st
             {data.balanceDue ? <span className={opsBadgeDanger}>{money(data.balanceDue)} due</span> : null}
             {data.trialDaysLeft !== null ? <span className={opsMuted}>trial: {data.trialDaysLeft} days left</span> : null}
           </div>
-          <ul className={`text-xs ${opsMuted} space-y-0.5`}>
+          <ul className={`text-sm ${opsMuted} space-y-0.5`}>
             {data.current.lines.map((l) => (
               <li key={l.key} className="flex justify-between gap-3">
                 <span>{l.label}</span>
@@ -184,7 +207,7 @@ export default function TenantModuleBilling({ restaurantId }: { restaurantId: st
             <button type="button" className={opsBtnGhost} onClick={() => setComposing((v) => !v)}>
               {composing ? "Close" : "New custom invoice"}
             </button>
-            {issue.error ? <p className="w-full text-xs text-rose-600">{(issue.error as Error).message}</p> : null}
+            {issue.error ? <p className="w-full text-sm text-rose-600">{(issue.error as Error).message}</p> : null}
           </div>
           {composing ? (
             <CustomInvoiceForm restaurantId={restaurantId} onDone={(next) => { store(next); setComposing(false); }} />
@@ -195,23 +218,23 @@ export default function TenantModuleBilling({ restaurantId }: { restaurantId: st
               {data.invoices.map((inv) => <InvoiceLine key={inv.id} inv={inv} restaurantId={restaurantId} />)}
             </ul>
           ) : (
-            <p className={`text-xs ${opsMuted}`}>No invoices yet.</p>
+            <p className={`text-sm ${opsMuted}`}>No invoices yet.</p>
           )}
 
           {!data.moduleBilling ? (
             <div className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-              <label className="space-y-1 text-xs">
+              <label className="space-y-1 text-sm">
                 <span className="block font-semibold">Trial days before the first automatic invoice</span>
                 <input type="number" min={0} className={`${opsInput} w-24`} value={trialDays} onChange={(e) => setTrialDays(e.target.value)} />
               </label>
               <button type="button" className={opsBtnGhost} disabled={enable.isPending} onClick={() => enable.mutate()}>
                 {enable.isPending ? "Switching…" : Number(trialDays) > 0 ? "Turn on automatic invoicing" : "Turn on automatic invoicing (first invoice now)"}
               </button>
-              <p className={`w-full text-[11px] ${opsMuted}`}>
-                Until then this tenant is only invoiced when you issue one. Check their modules first: tenants from before
+              <p className={`w-full text-sm ${opsMuted}`}>
+                Until then this business is only invoiced when you issue one. Check their modules first: businesses from before
                 modules have everything on, and the bill follows their modules.
               </p>
-              {enable.error ? <p className="w-full text-xs text-rose-600">{(enable.error as Error).message}</p> : null}
+              {enable.error ? <p className="w-full text-sm text-rose-600">{(enable.error as Error).message}</p> : null}
             </div>
           ) : null}
         </div>

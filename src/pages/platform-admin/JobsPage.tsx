@@ -26,7 +26,7 @@ export default function JobsPage() {
           { head: "Status", cell: (j) => (
             <div className="space-y-1">
               <Status tone={STATUS[j.status].tone}>{STATUS[j.status].word}</Status>
-              {j.last_error ? <More label="Last error"><p className="max-w-sm break-words text-xs">{j.last_error} (<When at={j.last_failed_at} />)</p></More> : null}
+              {j.last_error ? <More label="Last error"><p className="max-w-sm break-words text-sm">{j.last_error} (<When at={j.last_failed_at} />)</p></More> : null}
             </div>
           ) },
           { head: "Runs", cell: (j) => every(j.every_seconds) },
@@ -35,7 +35,7 @@ export default function JobsPage() {
           { head: "Failed", right: true, cell: (j) => <span className={j.failures ? "font-semibold text-rose-700 dark:text-rose-400" : ""}>{count(j.failures)}</span> },
           { head: "Average time", right: true, cell: (j) => duration(j.avg_ms) },
         ]} />
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">A job counts as stopped when it misses three runs in a row.</p>
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">A job counts as stopped when it misses three runs in a row.</p>
       </Section>
     </div>
   );

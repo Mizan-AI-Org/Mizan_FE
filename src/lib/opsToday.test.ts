@@ -10,8 +10,8 @@ const day = (over: object = {}) => ({
   messages: { "24h": { total: 10, failed: 0 } }, miya: { "24h": { turns: 5, failed: 0 } },
   system: { services: [{ name: "Database", status: "ok" }], jobs: { total: 3, failed: 0, late: 0 }, errors_open: 0 }, ...over,
 }) as unknown as Today;
-const zaza = { id: "z", name: "Zaza", health: "risk", reasons: ["Not used for 8 days", "Trial over, not billed"], last_used_at: null };
-const fresh = { id: "n", name: "Newcomer", health: "watch", reasons: ["New, still setting up"], last_used_at: null };
+const zaza = { id: "z", name: "Zaza", health: "risk", use: "stopped", reasons: ["Not used for 8 days", "Trial over, not billed"], last_used_at: null };
+const fresh = { id: "n", name: "Newcomer", health: "watch", use: "new", reasons: ["New, still setting up"], last_used_at: null };
 
 describe("one line per business", () => {
   const d = day({
@@ -29,12 +29,38 @@ describe("one line per business", () => {
   it("does not count a business that is only setting up as work", () => {
     expect(sideStatus(d, "business")).toEqual({ tone: "bad", word: "1 to do" });
     expect(sectionCounts(d)).toMatchObject({ money: 1, customers: 1, messages: 1 });
-    expect(headline(d, "business")).toBe("1 billing task, 1 customer and 1 message problem need you");
+    expect(headline(d, "business")).toBe("1 thing needs you");
     expect(sideStatus(day({ customers: { attention: [fresh], used_7d: 1 } }), "business").word).toBe("Nothing to do");
   });
   it("keeps a task or an alert that belongs to no business on the list", () => {
     const rows = todoRows(day({ billing_todo: [{ id: "b", title: "Welcome cap", created_at: "", restaurant_id: null }], alerts: [alert({ area: "messages", title: "Failing" })] }), "business");
     expect(rows.map((r) => r.title).sort()).toEqual(["Failing", "Welcome cap"]);
+  });
+});
+
+describe("businesses that never started", () => {
+  const never = (id: string, reasons = ["Never started using Mizan"]) => ({ id, name: `B${id}`, health: "watch", use: "never", reasons, last_used_at: null });
+  const with_ = (attention: object[], over: object = {}) => day({ customers: { attention, used_7d: 1 }, ...over });
+  it("are one thing to do, with their names and one button", () => {
+    const d = with_([never("1"), never("2", ["Never started using Mizan", "Setup not finished"]), never("3"), never("4"), never("5"), zaza]);
+    const rows = todoRows(d, "business");
+    expect(rows.map((r) => r.title)).toEqual(["Zaza", "5 businesses signed up but never used Mizan"]);
+    expect(rows[1]).toMatchObject({ lines: ["B1, B2, B3, B4 and 1 more"], to: "/admin/tenants?show=never", button: "See them", label: "Never started" });
+    expect([headline(d, "business"), sideStatus(d, "business").word, sectionCounts(d).customers]).toEqual(["2 things need you", "2 to do", 2]);
+  });
+  it("keep their own row when alone or when something else is wrong", () => {
+    expect(todoRows(with_([never("1")]), "business").map((r) => r.title)).toEqual(["B1"]);
+    const d = with_([never("1"), never("2"), never("3", ["Never started using Mizan", "4 WhatsApp messages failed this week"])]);
+    expect(todoRows(d, "business").map((r) => r.title).sort()).toEqual(["2 businesses signed up but never used Mizan", "B3"]);
+  });
+});
+
+describe("while charging is off", () => {
+  const free = { overdue_count: 0, overdue_ttc: 0, waiting_tenants: 4, charging_on: false };
+  it("says so, and never calls a signup a billing task", () => {
+    expect(sideVerdicts(day({ money: free }), "business")[0]).toMatchObject({ area: "Money", tone: "off", word: "Not charging" });
+    const d = day({ money: free, billing_todo_count: 1, billing_todo: [{ id: "b", title: "New signup: Zaza", created_at: "", restaurant_id: "z", restaurant_name: "Zaza" }] });
+    expect(todoRows(d, "business")[0]).toMatchObject({ label: "To do", title: "Zaza", lines: ["New signup"], button: "Open business" });
   });
 });
 

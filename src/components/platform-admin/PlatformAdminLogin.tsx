@@ -93,11 +93,11 @@ export default function PlatformAdminLogin({ deniedMessage }: Props) {
         <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-14 lg:py-16">
           <div className="max-w-lg">
             <BrandLogo size="lg" />
-            <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.22em] text-[#00E676]">
+            <p className="mt-6 text-sm font-bold tracking-[0.22em] text-[#00E676]">
               Mizan Ops
             </p>
             <h1 className="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">
-              Platform Admin
+              Mizan admin
             </h1>
             <p className="mt-4 text-base leading-relaxed text-slate-400 sm:text-lg">
               For the Mizan team: your customers, your money, Miya and the system in one place.
@@ -142,7 +142,7 @@ export default function PlatformAdminLogin({ deniedMessage }: Props) {
               ) : null}
 
               <label className="block space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-sm font-semibold text-slate-400">
                   Email
                 </span>
                 <div className="relative">
@@ -160,7 +160,7 @@ export default function PlatformAdminLogin({ deniedMessage }: Props) {
               </label>
 
               <label className="block space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-sm font-semibold text-slate-400">
                   Password
                 </span>
                 <div className="relative">
@@ -182,10 +182,10 @@ export default function PlatformAdminLogin({ deniedMessage }: Props) {
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#00E676] text-sm font-semibold text-slate-900 shadow-[0_0_32px_rgba(0,230,118,0.25)] hover:bg-[#00F77B] disabled:opacity-50 transition-colors"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Sign in to Platform Admin
+                Sign in
               </button>
 
-              <p className="text-center text-xs text-slate-500">
+              <p className="text-center text-sm text-slate-500">
                 Restaurant managers sign in at{" "}
                 <a href="/auth" className="font-medium text-[#00E676] hover:underline">
                   /auth

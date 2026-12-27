@@ -1,202 +1,130 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { Languages, Loader2 } from "lucide-react";
-import AgentConversationThread, {
-  type MessageViewMode,
-} from "@/components/platform-admin/AgentConversationThread";
+import { Loader2 } from "lucide-react";
+import AgentConversationThread, { type MessageViewMode } from "@/components/platform-admin/AgentConversationThread";
+import OpsBackNav from "@/components/platform-admin/OpsBackNav";
+import { Choice, PageState } from "@/components/platform-admin/opsUi";
+import { opsBad, opsBtnGhost, opsCard, opsLink, opsMuted, opsPage, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
+import { conversationLikelyNonEnglish, opsUserMessagePlainText, plainMessage } from "@/lib/opsConversationMessage";
 import { plural } from "@/lib/opsFormat";
 import { channelName, personName } from "@/lib/opsPeople";
-import OpsBackNav from "@/components/platform-admin/OpsBackNav";
-import {
-  opsCard,
-  opsLink,
-  opsMuted,
-  opsPage,
-  opsSubtitle,
-  opsTitle,
-} from "@/components/platform-admin/opsStyles";
-import {
-  conversationLikelyNonEnglish,
-  opsUserMessagePlainText,
-} from "@/lib/opsConversationMessage";
 import { platformApi, type PlatformAgentTurn } from "@/lib/platformApi";
-import { cn } from "@/lib/utils";
 
-function buildTranslationSegments(turns: PlatformAgentTurn[]) {
-  const segments: Array<{ id: string; text: string }> = [];
-  for (const turn of turns) {
-    const input = opsUserMessagePlainText(turn.input_text || "");
-    if (input.trim()) {
-      segments.push({ id: `${turn.id}-input`, text: input });
-    }
-    const response = (turn.response_text || "").trim();
-    if (response) {
-      segments.push({ id: `${turn.id}-response`, text: response });
-    }
-  }
-  return segments;
-}
+type Segment = { id: string; text: string };
+const segmentsOf = (turns: PlatformAgentTurn[]): Segment[] => turns.flatMap((t) => [
+  { id: `${t.id}-input`, text: opsUserMessagePlainText(t.input_text || "").trim() },
+  { id: `${t.id}-response`, text: plainMessage(t.response_text) },
+]).filter((s) => s.text);
 
 export default function ConversationDetailPage() {
   const { conversationId = "" } = useParams();
+  // Another chat is another page: its language, translations and place on the page start again.
+  return <Chat key={conversationId} id={conversationId} />;
+}
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["platform-agent-conversation", conversationId],
-    queryFn: () => platformApi.agentConversation(conversationId),
-    enabled: !!conversationId,
+function Chat({ id }: { id: string }) {
+  const { data, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = useInfiniteQuery({
+    queryKey: ["platform-agent-conversation", id],
+    queryFn: ({ pageParam }) => platformApi.agentConversation(id, pageParam ? { before: pageParam } : undefined),
+    initialPageParam: "",
+    getNextPageParam: (last) => (last.has_more ? last.turns[0]?.id : undefined),
+    enabled: !!id,
+    refetchOnWindowFocus: false,
   });
+  // Each page is in reading order, and every further page is older than the one before.
+  const turns = useMemo(() => (data ? [...data.pages].reverse().flatMap((p) => p.turns) : []), [data]);
+  const [chosen, setChosen] = useState<MessageViewMode | null>(null);
+  const foreign = useMemo(() => conversationLikelyNonEnglish(turns), [turns]);
+  const mode: MessageViewMode = chosen ?? (foreign ? "english" : "original");
 
-  const likelyNonEnglish = useMemo(
-    () => (data?.turns ? conversationLikelyNonEnglish(data.turns) : false),
-    [data?.turns],
-  );
-
-  const [viewMode, setViewMode] = useState<MessageViewMode>("original");
-  const [translationMap, setTranslationMap] = useState<
-    Record<string, { text_en: string; source_language?: string }>
-  >({});
-  const [translateError, setTranslateError] = useState<string | null>(null);
-  const [serviceAvailable, setServiceAvailable] = useState(true);
-
-  const translateMutation = useMutation({
-    mutationFn: (segments: Array<{ id: string; text: string }>) =>
-      platformApi.agentTranslate(segments),
+  const [english, setEnglish] = useState<Record<string, { text_en: string; source_language?: string }>>({});
+  const asked = useRef(new Set<string>());
+  const [available, setAvailable] = useState(true);
+  const translate = useMutation({
+    mutationFn: (segments: Segment[]) => platformApi.agentTranslate(segments),
     onSuccess: (result) => {
-      setServiceAvailable(result.service_available);
-      const next: Record<string, { text_en: string; source_language?: string }> = {};
-      for (const seg of result.segments) {
-        next[seg.id] = { text_en: seg.text_en, source_language: seg.source_language };
-      }
-      setTranslationMap(next);
-      setTranslateError(null);
+      setAvailable(result.service_available);
+      setEnglish((old) => ({ ...old, ...Object.fromEntries(result.segments.map((s) => [s.id, { text_en: s.text_en, source_language: s.source_language }])) }));
     },
-    onError: (err: Error) => {
-      setTranslateError(err.message || "Translation failed");
-    },
+    onError: (_e, segments) => segments.forEach((s) => asked.current.delete(s.id)),
   });
-
+  const { mutate } = translate;
   useEffect(() => {
-    if (!data?.turns?.length) {
-      return;
-    }
-    setViewMode(likelyNonEnglish ? "english" : "original");
-    setTranslationMap({});
-    setTranslateError(null);
-  }, [conversationId, data?.turns, likelyNonEnglish]);
+    if (mode !== "english") return;
+    const missing = segmentsOf(turns).filter((s) => !asked.current.has(s.id));
+    if (!missing.length) return;
+    missing.forEach((s) => asked.current.add(s.id));
+    mutate(missing);
+  }, [mode, turns, mutate]);
 
+  // Open on the newest message. Loading older ones keeps what is being read in place.
+  const box = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  const below = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const page = box.current?.closest("main");
+    if (!page || !turns.length) return;
+    if (!opened.current) {
+      opened.current = true;
+      page.scrollTop = page.scrollHeight;
+    } else if (below.current !== null) {
+      page.scrollTop = page.scrollHeight - below.current;
+      below.current = null;
+    }
+  }, [turns]);
+  // The translation arrives later and is a different length: stay on the newest message until the reader moves.
+  const moved = useRef(false);
   useEffect(() => {
-    if (viewMode !== "english" || !data?.turns?.length) {
-      return;
-    }
-    const segments = buildTranslationSegments(data.turns);
-    if (!segments.length) {
-      return;
-    }
-    const missing = segments.some((s) => !translationMap[s.id]);
-    if (!missing && Object.keys(translationMap).length > 0) {
-      return;
-    }
-    translateMutation.mutate(segments);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch when mode or turns change
-  }, [viewMode, data?.turns]);
+    const page = box.current?.closest("main");
+    if (!page) return;
+    const mark = () => { moved.current = true; };
+    for (const event of ["wheel", "touchmove", "keydown"]) page.addEventListener(event, mark, { passive: true });
+    return () => { for (const event of ["wheel", "touchmove", "keydown"]) page.removeEventListener(event, mark); };
+  }, [turns.length]);
+  useLayoutEffect(() => {
+    const page = box.current?.closest("main");
+    if (page && !moved.current && data?.pages.length === 1) page.scrollTop = page.scrollHeight;
+  }, [english, data?.pages.length]);
 
-  if (isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
-      </div>
-    );
-  }
+  const older = () => {
+    const page = box.current?.closest("main");
+    below.current = page ? page.scrollHeight - page.scrollTop : null;
+    void fetchNextPage();
+  };
 
-  if (error || !data) {
-    return (
-      <div className="p-8 text-rose-600">{(error as Error)?.message || "Conversation not found"}</div>
-    );
-  }
-
-  const translating = viewMode === "english" && translateMutation.isPending;
-
+  if (!data || (error && !isFetchNextPageError)) return <div className={opsPage}><PageState error={error} onRetry={refetch} /></div>;
+  const chat = data.pages[0];
   return (
-    <div className={opsPage}>
+    <div ref={box} className={opsPage}>
       <OpsBackNav to="/admin/agent/conversations" label="Chats with Miya" />
-
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className={opsTitle}>Chat with {personName(data.turns?.find((t) => t.user_name)?.user_name)}</h2>
-            <p className={opsSubtitle}>
-              {plural(data.turn_count, "answer")} on {channelName(data.channel)}
-              {data.restaurant_name ? (
-                <>
-                  {", "}
-                  <Link to={`/admin/tenants/${data.restaurant_id}`} className={opsLink}>
-                    {data.restaurant_name}
-                  </Link>
-                </>
-              ) : null}
-            </p>
-            <p className={`mt-1 text-xs font-mono ${opsMuted} break-all`}>{data.conversation_id}</p>
-          </div>
-
-          <div className="flex flex-col items-end gap-2">
-            <div
-              className="inline-flex rounded-lg border border-slate-200 dark:border-slate-600 p-0.5 bg-white dark:bg-slate-900"
-              role="group"
-              aria-label="Message language"
-            >
-              <button
-                type="button"
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                  viewMode === "english"
-                    ? "bg-[var(--ops-solid)] text-[var(--ops-on-solid)]"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800",
-                )}
-                onClick={() => setViewMode("english")}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Languages className="h-3.5 w-3.5" aria-hidden />
-                  English
-                </span>
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                  viewMode === "original"
-                    ? "bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800",
-                )}
-                onClick={() => setViewMode("original")}
-              >
-                Original
-              </button>
-            </div>
-            {translating ? (
-              <p className={`inline-flex items-center gap-1.5 text-xs ${opsMuted}`}>
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                Translating…
-              </p>
-            ) : null}
-            {translateError ? (
-              <p className="text-xs text-rose-600 dark:text-rose-400 max-w-xs text-right">{translateError}</p>
-            ) : null}
-            {viewMode === "english" && !serviceAvailable && !translating ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300 max-w-xs text-right">
-                Translation service unavailable — showing original text.
-              </p>
-            ) : null}
-          </div>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className={opsTitle}>Chat with {personName(turns.find((t) => t.user_name)?.user_name)}</h2>
+          <p className={opsSubtitle}>
+            {plural(chat.turn_count, "answer")} on {channelName(chat.channel)}
+            {chat.restaurant_name ? <>, <Link to={`/admin/tenants/${chat.restaurant_id}`} className={opsLink}>{chat.restaurant_name}</Link></> : null}
+          </p>
+        </div>
+        <div className="space-y-1">
+          <Choice<MessageViewMode> label="Message language" value={mode} onChange={setChosen} options={[{ value: "english", label: "In English" }, { value: "original", label: "As written" }]} />
+          <p role="status" className={opsMuted}>
+            {mode !== "english" ? "" : translate.isPending ? "Translating" : !available ? "The translation is not working right now, so you see the original." : ""}
+          </p>
         </div>
       </header>
-
-      <div className={`${opsCard} p-5 sm:p-6`}>
-        <AgentConversationThread
-          turns={data.turns}
-          viewMode={viewMode}
-          translations={translationMap}
-        />
+      {translate.error && mode === "english" ? <p role="alert" className={opsBad}>The translation failed: {(translate.error as Error).message}</p> : null}
+      <div className={`${opsCard} p-4 sm:p-6`}>
+        {hasNextPage ? (
+          <div className="mb-8 text-center">
+            <button type="button" className={opsBtnGhost} disabled={isFetchingNextPage} onClick={older}>
+              {isFetchingNextPage ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Load older messages
+            </button>
+            <p className={`mt-2 ${opsMuted}`}>{turns.length} of {chat.turn_count} shown</p>
+            {isFetchNextPageError ? <p role="alert" className={`${opsBad} mt-2`}>{(error as Error).message}</p> : null}
+          </div>
+        ) : turns.length ? <p className={`mb-8 text-center ${opsMuted}`}>This is where the chat starts.</p> : <p className={opsMuted}>No messages.</p>}
+        <AgentConversationThread turns={turns} viewMode={mode} translations={english} />
       </div>
     </div>
   );

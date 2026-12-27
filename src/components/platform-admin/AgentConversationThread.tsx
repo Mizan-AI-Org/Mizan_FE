@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Camera } from "lucide-react";
 import type { PlatformAgentTurn } from "@/lib/platformApi";
-import { parseOpsUserMessage } from "@/lib/opsConversationMessage";
+import { parseOpsUserMessage, opsUserMessagePlainText, plainMessage } from "@/lib/opsConversationMessage";
 import { when } from "@/lib/opsFormat";
 import { personName } from "@/lib/opsPeople";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,6 @@ function displayText(
 
 function PhotoUserBubble({ parsed }: { parsed: Extract<ReturnType<typeof parseOpsUserMessage>, { type: "photo" }> }) {
   const r = parsed.reading;
-  const mediaId = parsed.mediaId;
   const rows = [
     r.summary && { label: "Summary", value: r.summary },
     r.kind && r.kind !== "unknown" && { label: "Type", value: r.kind },
@@ -58,23 +57,22 @@ function PhotoUserBubble({ parsed }: { parsed: Extract<ReturnType<typeof parseOp
 
   return (
     <div className="space-y-2">
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80 px-2.5 py-0.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
         <Camera className="h-3.5 w-3.5" aria-hidden />
-        Photo message
+        Sent a photo
       </div>
       {rows.length ? (
         <dl className="grid gap-1.5 text-sm">
           {rows.map((row) => (
             <div key={row.label}>
-              <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{row.label}</dt>
+              <dt className="text-sm font-medium text-slate-500 dark:text-slate-400">{row.label}</dt>
               <dd className="text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{row.value}</dd>
             </div>
           ))}
         </dl>
       ) : (
-        <p className={`text-sm ${opsMuted}`}>No document details extracted.</p>
+        <p className={opsMuted}>Miya could not read anything on it.</p>
       )}
-      {mediaId ? <p className={`text-[10px] font-mono ${opsMuted}`}>media {mediaId}</p> : null}
     </div>
   );
 }
@@ -92,7 +90,7 @@ function UserBubble({
   const inputId = `${turn.id}-input`;
   const { body, translated, sourceLanguage } = displayText(
     inputId,
-    parsed.type === "text" ? parsed.displayText : turn.input_text || "",
+    parsed.type === "text" ? parsed.displayText : opsUserMessagePlainText(turn.input_text || ""),
     viewMode,
     translations,
   );
@@ -100,16 +98,16 @@ function UserBubble({
   return (
     <div className="flex justify-end">
       <div className="max-w-[min(100%,42rem)] rounded-2xl rounded-br-md border border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/90 px-4 py-3 shadow-sm">
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+        <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
           They wrote
           {translated && sourceLanguage && sourceLanguage !== "en" ? (
-            <span className="ml-2 font-normal normal-case text-slate-400">from {sourceLanguage}</span>
+            <span className="ml-2 font-normal normal-case text-slate-600 dark:text-slate-300">translated from {sourceLanguage}</span>
           ) : null}
         </p>
         {parsed.type === "photo" && viewMode === "original" ? (
           <PhotoUserBubble parsed={parsed} />
         ) : (
-          <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{body}</p>
+          <p className="text-base text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">{body}</p>
         )}
       </div>
     </div>
@@ -128,7 +126,7 @@ function AgentBubble({
   const responseId = `${turn.id}-response`;
   const { body, translated, sourceLanguage } = displayText(
     responseId,
-    turn.response_text || "",
+    plainMessage(turn.response_text),
     viewMode,
     translations,
   );
@@ -145,26 +143,21 @@ function AgentBubble({
         )}
       >
         <div className="flex flex-wrap items-center gap-2 mb-1.5">
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
             Miya
             {translated && sourceLanguage && sourceLanguage !== "en" ? (
               <span className="ml-2 font-normal normal-case text-slate-500 dark:text-slate-400">
-                from {sourceLanguage}
+                translated from {sourceLanguage}
               </span>
             ) : null}
           </p>
-          {turn.interpreted_intent ? (
-            <span className="rounded bg-white/60 dark:bg-slate-900/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-              {turn.interpreted_intent}
-            </span>
-          ) : null}
           {failed ? (
-            <span className="rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <span className="rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-sm font-semibold text-rose-700 dark:text-rose-300">
               Failed
             </span>
           ) : null}
         </div>
-        <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{body}</p>
+        <p className="text-base text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">{body}</p>
       </div>
     </div>
   );
@@ -178,8 +171,8 @@ export default function AgentConversationThread({ turns, viewMode, translations 
           <section key={turn.id} className="space-y-3" aria-label={`Message ${index + 1}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-sm font-semibold text-slate-900 dark:text-white">{personName(turn.user_name)}</span>
-              <time className={`text-xs ${opsMuted}`} dateTime={turn.created_at}>{when(turn.created_at)}</time>
-              <Link to={`/admin/agent/turns/${turn.id}`} className={cn(opsLink, "ml-auto text-xs")}>Details</Link>
+              <time className={`text-sm ${opsMuted}`} dateTime={turn.created_at}>{when(turn.created_at)}</time>
+              <Link to={`/admin/agent/turns/${turn.id}`} className={cn(opsLink, "ml-auto text-sm")}>Details</Link>
             </div>
             <UserBubble turn={turn} viewMode={viewMode} translations={translations} />
             <AgentBubble turn={turn} viewMode={viewMode} translations={translations} />
