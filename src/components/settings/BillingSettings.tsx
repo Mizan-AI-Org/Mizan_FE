@@ -639,6 +639,20 @@ export default function BillingSettings() {
     );
   }
   const data = overview.data;
+  if (!data.chargingOn) {
+    return (
+      <div className="space-y-4">
+        <section className={cn(MIZAN_ELEVATED_CARD, "flex items-start gap-3 p-5 sm:p-6")}>
+          <BadgeCheck className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-foreground">{t("billing.free.title")}</h2>
+            <p className="text-sm text-muted-foreground">{t("billing.free.desc")}</p>
+          </div>
+        </section>
+        {data.invoices.length ? <History data={data} /> : null}
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <AccountHero data={data} />

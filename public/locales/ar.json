@@ -5501,6 +5501,8 @@
   "billing.due_on": "خاص يتخلص قبل {{date}}",
   "billing.overdue_since": "متأخرة من {{date}}",
   "billing.reported_on": "تبلغ الأداء {{date}} (المرجع {{ref}}): Mizan كيتأكد",
+  "billing.free.title": "ميزان فابور دابا",
+  "billing.free.desc": "ما كاين ما يتخلّص وما كاين حتى اشتراك. غادي نعلموك قبل ما يتبدّل أي حاجة.",
   "billing.hero.trial": "تجربة مجانية: باقي {{days}} يوم",
   "billing.hero.trial_detail": "الفاتورة الأولى {{date}}: {{amount}} مع الضريبة. حتى حاجة قبل.",
   "billing.hero.trial_over": "سالات التجربة",

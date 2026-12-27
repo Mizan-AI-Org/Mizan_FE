@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { watchLocation } from "@/lib/watchLocation";
 import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -593,7 +594,7 @@ export default function TimeClockPage() {
         const isClockedIn = currentSession?.is_clocked_in === true;
         if (!isClockedIn || !accessToken) return;
         let outsideCount = 0;
-        const watchId = navigator.geolocation.watchPosition(
+        return watchLocation(
             async (position) => {
                 const { latitude, longitude, accuracy } = position.coords;
                 try {
@@ -620,9 +621,6 @@ export default function TimeClockPage() {
             () => { },
             { enableHighAccuracy: true, maximumAge: 5000 }
         );
-        return () => {
-            navigator.geolocation.clearWatch(watchId);
-        };
     }, [currentSession, accessToken]);
 
     const handleClockIn = () => {

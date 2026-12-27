@@ -5507,6 +5507,8 @@
   "billing.due_on": "À payer avant le {{date}}",
   "billing.overdue_since": "En retard depuis le {{date}}",
   "billing.reported_on": "Paiement signalé le {{date}} (réf {{ref}}) : Mizan le vérifie",
+  "billing.free.title": "Mizan est gratuit pour le moment",
+  "billing.free.desc": "Rien à payer et aucun abonnement à gérer. Nous vous préviendrons avant tout changement.",
   "billing.hero.trial": "Essai gratuit : encore {{days}} jours",
   "billing.hero.trial_detail": "Première facture le {{date}} : {{amount}} TTC. Rien à payer avant.",
   "billing.hero.trial_over": "Votre essai est terminé",

@@ -5507,6 +5507,8 @@
   "billing.due_on": "Due {{date}}",
   "billing.overdue_since": "Overdue since {{date}}",
   "billing.reported_on": "Payment reported {{date}} (ref {{ref}}): Mizan is confirming it",
+  "billing.free.title": "Mizan is free right now",
+  "billing.free.desc": "There is nothing to pay and no subscription to manage. We will tell you before that changes.",
   "billing.hero.trial": "Free trial: {{days}} days left",
   "billing.hero.trial_detail": "Your first invoice is issued on {{date}}: {{amount}} incl. tax. Nothing to pay before.",
   "billing.hero.trial_over": "Your trial has ended",

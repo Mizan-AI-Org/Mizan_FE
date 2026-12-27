@@ -61,6 +61,7 @@ const ApprovalRulesSettings = lazy(() => import("@/components/settings/ApprovalR
 import { toast } from "sonner";
 import { useLanguage } from "@/hooks/use-language";
 import { useMyLanguage } from "@/hooks/use-my-language";
+import { useModules } from "@/hooks/use-modules";
 import { useAuth } from "@/hooks/use-auth";
 import { Language } from "@/contexts/LanguageContext.types";
 import axios from "axios";
@@ -178,6 +179,7 @@ function Settings() {
   // The person's own language (the app, Miya, WhatsApp) vs. the business default for everyone who hasn't chosen.
   const { language, changeLanguage: changeMyLanguage, saving: savingMyLanguage } = useMyLanguage();
   const { user: authUser } = useAuth();
+  const { chargingOn } = useModules();
   const followingBusinessLanguage = authUser?.language_chosen === false;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -538,12 +540,12 @@ function Settings() {
           description: t("settings.nav.integrations_desc"),
           icon: Plug,
         },
-        {
+        ...(chargingOn ? [{
           id: "billing",
           label: t("settings.tabs.billing"),
           description: t("settings.nav.billing_desc"),
           icon: CreditCardIcon,
-        },
+        }] : []),
         {
           id: "compliance-approvals",
           label: t("settings.tabs.compliance_approvals"),
@@ -553,7 +555,7 @@ function Settings() {
       );
     }
     return items;
-  }, [isStaff, t]);
+  }, [chargingOn, isStaff, t]);
 
   const fetchUnifiedSettings = async () => {
     try {

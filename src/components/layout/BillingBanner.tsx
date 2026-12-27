@@ -12,11 +12,11 @@ const DAY = 24 * 60 * 60 * 1000;
 /** One line at the top of the app when the bill needs attention: paused modules, an invoice due, a trial ending. */
 export function BillingBanner() {
   const { t } = useLanguage();
-  const { suspended, canEdit, ready } = useModules();
+  const { suspended, canEdit, ready, chargingOn } = useModules();
   const overview = useQuery({
     queryKey: ["billing-overview"],
     queryFn: () => api.getBillingOverview(),
-    enabled: ready && canEdit,
+    enabled: ready && canEdit && chargingOn,
     staleTime: 5 * 60_000,
   });
   const data = overview.data;
@@ -26,6 +26,7 @@ export function BillingBanner() {
     </Link>
   ) : null;
 
+  if (!chargingOn) return null;
   if (suspended) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
