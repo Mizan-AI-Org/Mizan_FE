@@ -28,8 +28,8 @@ export default function TenantsPage() {
     || (digits.length >= 4 && `${t.phone} ${t.owner?.phone ?? ""}`.replace(/[^\d ]/g, "").includes(digits)));
   const n = (use: Use) => found.filter((t) => t.use === use).length;
   const rows = (show === "all" ? [...found] : found.filter((t) => t.use === show)).sort((a, b) => ORDER[a.use] - ORDER[b.use]);
-  // The backend calls every business "free" while charging is off.
-  const billed = data.results.some((t) => t.money.state !== "free");
+  // The backend calls every open business "free" while charging is off, and none while it is on.
+  const billed = !data.results.some((t) => t.money.state === "free");
   return (
     <div className={opsWide}>
       <PageHeader title="Businesses" updatedAt={data.updated_at}>

@@ -61,6 +61,7 @@ describe("while charging is off", () => {
     expect(sideVerdicts(day({ money: free }), "business")[0]).toMatchObject({ area: "Money", tone: "off", word: "Not charging" });
     const d = day({ money: free, billing_todo_count: 1, billing_todo: [{ id: "b", title: "New signup: Zaza", created_at: "", restaurant_id: "z", restaurant_name: "Zaza" }] });
     expect(todoRows(d, "business")[0]).toMatchObject({ label: "To do", title: "Zaza", lines: ["New signup"], button: "Open business" });
+    expect(sectionCounts(d)).toMatchObject({ money: 0, customers: 1 });
   });
 });
 

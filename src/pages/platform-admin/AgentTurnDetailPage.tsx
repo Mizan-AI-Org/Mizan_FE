@@ -41,7 +41,7 @@ export default function AgentTurnDetailPage() {
       </header>
 
       {d.problem || d.corrected ? (
-        <Section title="What went wrong">
+        <Section title={d.problem ? "What went wrong" : "Why to check it"}>
           {d.problem ? (
             <>
               <p className="text-base font-semibold text-slate-900 dark:text-white">{d.problem}</p>

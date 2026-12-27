@@ -51,7 +51,7 @@ function Todo({ row }: { row: TodoRow }) {
         {row.lines.length ? <p className="mt-0.5 break-words text-sm text-slate-600 dark:text-slate-300">{row.lines.join(". ")}</p> : null}
         {row.alerts.length ? (
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Started <When at={row.alerts[0].first_seen} />{seenBy ? `. Seen by ${seenBy}` : ""}
+            Since: <When at={row.alerts[0].first_seen} />{seenBy ? `. Seen by ${seenBy}` : ""}
           </p>
         ) : null}
         {unseen.length || row.billing ? (

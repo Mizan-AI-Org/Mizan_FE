@@ -103,9 +103,11 @@ export function sideStatus(d: Today, side: Side): { tone: Verdict["tone"]; word:
 /** Numbers beside the menu links. */
 export function sectionCounts(d: Today): Record<string, number> {
   const open = (...areas: string[]) => d.alerts.filter((a) => areas.includes(a.area)).length;
+  const free = d.money.charging_on === false;
   const ids = new Set(d.customers.attention.map((t) => t.id));
-  const customers = businessRows(d).filter((r) => r.tone !== "off" && (ids.has(r.key) || r.key === "never-started")).length;
-  return { money: Math.max(d.billing_todo_count, d.money.overdue_count), customers, messages: open("messages"), system: open("system", "jobs"), miya: open("miya", "cost") };
+  // While charging is off a task such as a new signup is about the customer: Money has nothing to show for it.
+  const customers = businessRows(d).filter((r) => r.tone !== "off" && (ids.has(r.key) || r.key === "never-started" || (free && r.billing))).length;
+  return { money: free ? 0 : Math.max(d.billing_todo_count, d.money.overdue_count), customers, messages: open("messages"), system: open("system", "jobs"), miya: open("miya", "cost") };
 }
 
 const list = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
