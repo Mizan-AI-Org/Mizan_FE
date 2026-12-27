@@ -65,7 +65,7 @@ export default function HealthPage() {
           { head: "Now", cell: (s) => (
             <div className="space-y-1">
               <Status tone={STATUS[s.status].tone}>{STATUS[s.status].word}</Status>
-              <p className="max-w-sm break-words text-xs text-slate-600 dark:text-slate-300">{s.message}</p>
+              <p className="max-w-sm break-words text-sm text-slate-600 dark:text-slate-300">{s.message}</p>
               {s.since && s.status !== "off" && s.status !== "unknown" ? <p className={opsMuted}>Since <When at={s.since} /></p> : null}
             </div>
           ) },
@@ -74,7 +74,7 @@ export default function HealthPage() {
           { head: "Average time", right: true, cell: (s) => duration(s.avg_ms) },
           { head: "Checked", cell: (s) => <When at={s.checked_at} /> },
         ]} />
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">In the history, blue means every check passed and orange means at least one failed.</p>
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">In the history, blue means every check passed and orange means at least one failed.</p>
       </Section>
       <Section title="API traffic" note={`Every call to Mizan, per hour, for the last ${days === 1 ? "24 hours" : "7 days"}.`}>
         <div className="grid gap-8 lg:grid-cols-2">
@@ -96,7 +96,7 @@ export default function HealthPage() {
             { head: "Release", cell: (s) => (
               <div className="space-y-1">
                 <Status tone={s.suspended || s.release_failed ? "bad" : s.release_status === "live" ? "ok" : "unknown"}>{s.suspended ? "Stopped" : s.release_failed ? "Last release failed" : s.release_status === "live" ? "Live" : s.release_status.replace(/_/g, " ") || "Unknown"}</Status>
-                <More label="What changed"><p className="text-xs">{s.release_note || "No note"} ({s.release})</p></More>
+                <More label="What changed"><p className="text-sm">{s.release_note || "No note"} ({s.release})</p></More>
               </div>
             ) },
             { head: "Released", cell: (s) => <When at={s.released_at} /> },

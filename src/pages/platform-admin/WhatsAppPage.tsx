@@ -34,6 +34,7 @@ import {
   opsBadgeViolet,
 } from "@/components/platform-admin/opsStyles";
 import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "@/components/platform-admin/OpsDialog";
 import OpsPagination from "@/components/platform-admin/OpsPagination";
 
 type Tab = "config" | "templates";
@@ -81,6 +82,7 @@ function statusBadge(status: string) {
 export default function WhatsAppPage() {
   const [tab, setTab] = useState<Tab>("config");
   const [showToken, setShowToken] = useState(false);
+  const [asking, setAsking] = useState<{ kind: "disconnect" } | { kind: "template"; id: string; name: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [form, setForm] = useState({
     phone_number_id: "",
@@ -207,6 +209,7 @@ export default function WhatsAppPage() {
   const deleteTemplateMutation = useMutation({
     mutationFn: (id: string) => platformApi.deleteWhatsAppTemplate(id),
     onSuccess: () => {
+      setAsking(null);
       queryClient.invalidateQueries({ queryKey: ["platform-whatsapp-templates"] });
     },
   });
@@ -214,6 +217,7 @@ export default function WhatsAppPage() {
   const disconnectMutation = useMutation({
     mutationFn: () => platformApi.disconnectWhatsApp(),
     onSuccess: (saved) => {
+      setAsking(null);
       queryClient.invalidateQueries({ queryKey: ["platform-whatsapp-config"] });
       queryClient.invalidateQueries({ queryKey: ["platform-whatsapp-templates"] });
       setForm(formFromConfig(saved));
@@ -318,10 +322,10 @@ export default function WhatsAppPage() {
                       : "Save Meta API credentials and run Test Connection to link the central number."}
                 </p>
                 {config?.last_probe_message && !connected && (
-                  <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{config.last_probe_message}</p>
+                  <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">{config.last_probe_message}</p>
                 )}
                 {testMutation.data?.fix_steps && !connected && (
-                  <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-slate-600 dark:text-slate-300">
+                  <ol className="mt-3 list-decimal space-y-1 pl-4 text-sm text-slate-600 dark:text-slate-300">
                     {testMutation.data.fix_steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
@@ -331,7 +335,7 @@ export default function WhatsAppPage() {
                   testMutation.data.available_phone_numbers.length > 0 &&
                   !connected && (
                     <div className="mt-3 space-y-2">
-                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                         Numbers this token can access:
                       </p>
                       {testMutation.data.available_phone_numbers.map((phone) => (
@@ -339,11 +343,11 @@ export default function WhatsAppPage() {
                           key={phone.phone_number_id}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2"
                         >
-                          <div className="text-xs text-slate-600 dark:text-slate-300">
+                          <div className="text-sm text-slate-600 dark:text-slate-300">
                             <span className="font-semibold text-slate-900 dark:text-white">
                               {phone.display_phone_number || phone.verified_name || "WhatsApp number"}
                             </span>
-                            <span className="block font-mono text-[11px] text-slate-500">
+                            <span className="block font-mono text-sm text-slate-500">
                               Phone ID {phone.phone_number_id}
                             </span>
                           </div>
@@ -452,7 +456,7 @@ export default function WhatsAppPage() {
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Webhook Callback URL</span>
                 <div className="flex gap-2">
                   <input
-                    className={`${opsInput} w-full font-mono text-xs`}
+                    className={`${opsInput} w-full font-mono text-sm`}
                     value={form.webhook_callback_url}
                     onChange={(e) => setForm((f) => ({ ...f, webhook_callback_url: e.target.value }))}
                     placeholder="https://api.example.com/webhooks/whatsapp/"
@@ -501,13 +505,8 @@ export default function WhatsAppPage() {
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-rose-200 dark:border-rose-900 bg-card px-4 text-sm font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
                   disabled={disconnectMutation.isPending}
                   onClick={() => {
-                    if (
-                      window.confirm(
-                        "Disconnect WhatsApp? This clears saved Meta credentials and removes cached templates.",
-                      )
-                    ) {
-                      disconnectMutation.mutate();
-                    }
+                    disconnectMutation.reset();
+                    setAsking({ kind: "disconnect" });
                   }}
                 >
                   {disconnectMutation.isPending ? (
@@ -547,14 +546,14 @@ export default function WhatsAppPage() {
                     {i + 1}. {step.title}
                   </span>
                 </summary>
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{step.body}</p>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{step.body}</p>
               </details>
             ))}
             <a
               href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ops-ink)] hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ops-ink)] hover:underline"
             >
               Meta WhatsApp API Documentation
               <ExternalLink className="h-3.5 w-3.5" />
@@ -696,18 +695,17 @@ export default function WhatsAppPage() {
                           {t.status && (
                             <span className={statusBadge(t.status)}>{t.status}</span>
                           )}
-                          <span className="text-xs text-slate-500 dark:text-slate-400">{t.language}</span>
+                          <span className="text-sm text-slate-500 dark:text-slate-400">{t.language}</span>
                         </div>
                       </div>
                       <button
                         type="button"
                         className="text-slate-400 hover:text-rose-500 p-1"
-                        title="Delete from Meta"
+                        title="Delete from Meta" aria-label={`Delete ${t.name}`}
                         disabled={deleteTemplateMutation.isPending}
                         onClick={() => {
-                          if (window.confirm(`Delete template "${t.name}" from Meta?`)) {
-                            deleteTemplateMutation.mutate(t.id);
-                          }
+                          deleteTemplateMutation.reset();
+                          setAsking({ kind: "template", id: t.id, name: t.name });
                         }}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -717,7 +715,7 @@ export default function WhatsAppPage() {
                       <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{t.body_text}</p>
                     )}
                     {t.footer_text && (
-                      <p className="text-xs italic text-slate-500 dark:text-slate-400">{t.footer_text}</p>
+                      <p className="text-sm italic text-slate-500 dark:text-slate-400">{t.footer_text}</p>
                     )}
                   </article>
                 ))
@@ -735,6 +733,18 @@ export default function WhatsAppPage() {
           )}
         </div>
       )}
+      {asking?.kind === "disconnect" ? (
+        <ConfirmDialog title="Disconnect WhatsApp?" action="Disconnect" danger busy={disconnectMutation.isPending} error={disconnectMutation.error}
+          onConfirm={() => disconnectMutation.mutate()} onClose={() => setAsking(null)}>
+          <p>Mizan stops sending and receiving WhatsApp messages for every business. The saved connection details are erased, so you will need them again to reconnect.</p>
+        </ConfirmDialog>
+      ) : null}
+      {asking?.kind === "template" ? (
+        <ConfirmDialog title="Delete this message template?" action="Delete template" danger busy={deleteTemplateMutation.isPending} error={deleteTemplateMutation.error}
+          onConfirm={() => deleteTemplateMutation.mutate(asking.id)} onClose={() => setAsking(null)}>
+          <p>{asking.name} is removed from WhatsApp too. Messages that use it will stop going out, and a new one has to be approved by Meta again.</p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

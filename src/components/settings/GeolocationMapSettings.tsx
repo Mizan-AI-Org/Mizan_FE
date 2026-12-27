@@ -1,3 +1,4 @@
+import { watchLocation } from "@/lib/watchLocation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Card,
@@ -407,15 +408,15 @@ export default function GeolocationMapSettings({
       let bestPosition: GeolocationPosition | null = null;
       let cleared = false;
 
-      const watchId = navigator.geolocation.watchPosition(
-        (pos) => {
+      const stopWatch = watchLocation(
+        (pos, stop) => {
           if (cleared) return;
           if (!bestPosition || pos.coords.accuracy < bestPosition.coords.accuracy) {
             bestPosition = pos;
           }
           if (pos.coords.accuracy < 50) {
             cleared = true;
-            navigator.geolocation.clearWatch(watchId);
+            stop();
             setLocation(
               pos.coords.latitude,
               pos.coords.longitude,
@@ -424,10 +425,10 @@ export default function GeolocationMapSettings({
             );
           }
         },
-        () => {
+        (stop) => {
           if (cleared) return;
           cleared = true;
-          navigator.geolocation.clearWatch(watchId);
+          stop();
           if (bestPosition) {
             setLocation(
               bestPosition.coords.latitude,
@@ -445,7 +446,7 @@ export default function GeolocationMapSettings({
       setTimeout(() => {
         if (cleared) return;
         cleared = true;
-        navigator.geolocation.clearWatch(watchId);
+        stopWatch();
         if (bestPosition) {
           setLocation(
             bestPosition.coords.latitude,

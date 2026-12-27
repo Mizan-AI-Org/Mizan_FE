@@ -5507,6 +5507,8 @@
   "billing.due_on": "À payer avant le {{date}}",
   "billing.overdue_since": "En retard depuis le {{date}}",
   "billing.reported_on": "Paiement signalé le {{date}} (réf {{ref}}) : Mizan le vérifie",
+  "billing.free.title": "Mizan est gratuit pour le moment",
+  "billing.free.desc": "Rien à payer et aucun abonnement à gérer. Nous vous préviendrons avant tout changement.",
   "billing.hero.trial": "Essai gratuit : encore {{days}} jours",
   "billing.hero.trial_detail": "Première facture le {{date}} : {{amount}} TTC. Rien à payer avant.",
   "billing.hero.trial_over": "Votre essai est terminé",
@@ -7442,5 +7444,18 @@
   "planning_rules.empty": "Aucune règle pour l'instant.",
   "planning_rules.saved": "Règle enregistrée",
   "planning_rules.error": "Impossible d'enregistrer la règle",
-  "planning_rules.banner_title": "Le planning de cette semaine enfreint tes règles"
+  "planning_rules.banner_title": "Le planning de cette semaine enfreint tes règles",
+  "dashboard.project.filter_status": "Statut",
+  "dashboard.project.filter_owner": "Responsable",
+  "dashboard.project.assign": "Attribuer",
+  "dashboard.project.deadline": "Échéance",
+  "dashboard.project.close": "Fermer",
+  "dashboard.tasks_demands.status_completed": "Terminé",
+  "onboarding.preferences.q_briefs": "À quelle heure envoyer les briefs du matin et du soir ?",
+  "onboarding.preferences.q_briefs_hint": "Les propriétaires, administrateurs et managers les reçoivent sur WhatsApp, à l'heure de l'établissement.",
+  "onboarding.preferences.morning_brief": "Brief du matin",
+  "onboarding.preferences.evening_brief": "Brief du soir",
+  "staff.jobs": "Postes",
+  "staff.sites": "Sites",
+  "staff.sites_hint": "Laissez vide pour travailler sur tous les sites."
 }

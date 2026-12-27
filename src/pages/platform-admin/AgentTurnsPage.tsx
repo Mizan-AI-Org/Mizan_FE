@@ -5,6 +5,7 @@ import OpsPagination from "@/components/platform-admin/OpsPagination";
 import { dateRangeQueryParams, rangeForWindowPreset, type OpsWindowPreset } from "@/lib/opsDateRange";
 import { plural, when } from "@/lib/opsFormat";
 import { channelName } from "@/lib/opsPeople";
+import { plainInput } from "@/lib/opsConversationMessage";
 import { platformApi } from "@/lib/platformApi";
 import { Choice, OpsTable, PageHeader, PageState, Person, SearchBox, Section, Status, WINDOWS, opsWide } from "@/components/platform-admin/opsUi";
 import { opsInput, opsLink } from "@/components/platform-admin/opsStyles";
@@ -54,7 +55,7 @@ export default function AgentTurnsPage() {
       >
         <OpsTable rows={d.results} rowKey={(r) => r.id} busy={isFetching} empty="No answers match." columns={[
           { head: "Person", cell: (r) => <Person id={r.user} name={r.user_name} businessId={r.restaurant} business={r.restaurant_name} /> },
-          { head: "They wrote", className: "md:max-w-sm", cell: (r) => <span className="line-clamp-2">{r.input_text || "Nothing typed"}</span> },
+          { head: "They wrote", className: "md:max-w-sm", cell: (r) => <span className="line-clamp-2">{plainInput(r.input_text)}</span> },
           { head: "When", cell: (r) => when(r.created_at) },
           { head: "Where", cell: (r) => channelName(r.channel) },
           { head: "Result", cell: (r) => <AnswerResult ok={r.execution_success} /> },

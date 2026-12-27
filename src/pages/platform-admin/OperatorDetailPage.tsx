@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { platformApi, type PlatformMe } from "@/lib/platformApi";
 import { KeyRound, Loader2, Unlock } from "lucide-react";
+import { ConfirmDialog } from "@/components/platform-admin/OpsDialog";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
 import {
   opsBadgeOk,
@@ -25,6 +26,7 @@ export default function OperatorDetailPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
+  const [asking, setAsking] = useState<"deactivate" | "revoke" | null>(null);
   const [showReset, setShowReset] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -63,7 +65,7 @@ export default function OperatorDetailPage() {
     onSuccess: (user) => {
       setActionErr(null);
       if (!user.is_platform_operator) {
-        leaveOperatorsList(`Revoked Platform Admin access for ${user.email}.`);
+        leaveOperatorsList(`${user.email} can no longer open this admin.`);
         return;
       }
       qc.setQueryData(["platform-operator", id], user);
@@ -123,7 +125,7 @@ export default function OperatorDetailPage() {
           <p className="text-sm font-semibold">
             {(error as Error)?.message || "Operator not found"}
           </p>
-          <p className={`mt-1 text-xs ${opsMuted}`}>
+          <p className={`mt-1 text-sm ${opsMuted}`}>
             This account may no longer be a platform operator, or the ID is invalid.
           </p>
         </div>
@@ -149,7 +151,7 @@ export default function OperatorDetailPage() {
             <span className={opsBadgeOk}>Ops</span>
             {data.is_superuser ? <span className={opsBadgeViolet}>Super</span> : null}
             {!data.is_active ? (
-              <span className="rounded bg-rose-50 dark:bg-rose-950/50 px-1.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-400">
+              <span className="rounded bg-rose-50 dark:bg-rose-950/50 px-1.5 py-0.5 text-sm font-semibold text-rose-700 dark:text-rose-400">
                 Inactive
               </span>
             ) : null}
@@ -199,13 +201,9 @@ export default function OperatorDetailPage() {
             }
             onClick={() => {
               if (data.is_active) {
-                if (
-                  !window.confirm(
-                    `Deactivate login for ${data.email}?\n\nThey stay on the Operators list but cannot sign in until you Activate them again.\n\n(Use “Revoke operator access” below to remove Platform Admin entirely.)`,
-                  )
-                ) {
-                  return;
-                }
+                patch.reset();
+                setAsking("deactivate");
+                return;
               }
               setActionMsg(null);
               setActionErr(null);
@@ -356,28 +354,34 @@ export default function OperatorDetailPage() {
                 patch.mutate({ is_superuser: e.target.checked });
               }}
             />
-            Superuser (can grant privileges to other operators)
+            Full access: can also add or remove other operators
           </label>
           <button
             type="button"
             className={opsBtnGhost}
             disabled={busy || isSelf}
             onClick={() => {
-              if (
-                !window.confirm(
-                  `Revoke Platform Admin access for ${data.email}? They will no longer open /admin.`,
-                )
-              ) {
-                return;
-              }
-              setActionMsg(null);
-              setActionErr(null);
-              patch.mutate({ is_platform_operator: false });
+              patch.reset();
+              setAsking("revoke");
             }}
           >
             Revoke operator access
           </button>
         </section>
+      ) : null}
+      {asking ? (
+        <ConfirmDialog danger busy={patch.isPending} error={patch.error} onClose={() => setAsking(null)}
+          title={asking === "deactivate" ? `Stop ${data.email} from signing in?` : `Remove ${data.email} from this admin?`}
+          action={asking === "deactivate" ? "Deactivate" : "Remove access"}
+          onConfirm={() => {
+            setActionMsg(null);
+            setActionErr(null);
+            patch.mutate(asking === "deactivate" ? { is_active: false } : { is_platform_operator: false }, { onSuccess: () => setAsking(null) });
+          }}>
+          <p>{asking === "deactivate"
+            ? "They stay on the Operators list but cannot sign in until you activate them again."
+            : "They will no longer be able to open this admin. Their own Mizan account, if they have one, does not change."}</p>
+        </ConfirmDialog>
       ) : null}
     </div>
   );

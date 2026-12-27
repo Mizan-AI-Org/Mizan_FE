@@ -72,9 +72,11 @@ export default function ModulesSettings() {
         <div className="space-y-1">
           <h2 className="text-base font-bold text-foreground">{t("modules.title")}</h2>
           <p className="text-sm text-muted-foreground">{t("modules.settings_desc")}</p>
-          <Link to="/dashboard/settings?tab=billing" className="text-xs font-semibold text-primary hover:underline">
-            {t("modules.see_billing")}
-          </Link>
+          {pricing?.chargingOn ? (
+            <Link to="/dashboard/settings?tab=billing" className="text-xs font-semibold text-primary hover:underline">
+              {t("modules.see_billing")}
+            </Link>
+          ) : null}
         </div>
       </header>
 
@@ -97,14 +99,16 @@ export default function ModulesSettings() {
           aria-hidden={!dirty}
         >
           <div className="space-y-0.5">
-            <p className="text-sm font-semibold text-foreground">
-              {t("modules.next_bill_change", {
-                after: formatMoney(after, currency),
-                before: formatMoney(before, currency),
-              })}
-            </p>
+            {pricing?.chargingOn ? (
+              <p className="text-sm font-semibold text-foreground">
+                {t("modules.next_bill_change", {
+                  after: formatMoney(after, currency),
+                  before: formatMoney(before, currency),
+                })}
+              </p>
+            ) : null}
             <p className="text-xs text-muted-foreground">
-              {adding ? t("modules.prorate_note") : t("modules.off_keeps_data")}
+              {adding && pricing?.chargingOn ? t("modules.prorate_note") : t("modules.off_keeps_data")}
             </p>
           </div>
           <div className="flex gap-2">

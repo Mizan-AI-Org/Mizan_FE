@@ -46,7 +46,7 @@ export default function AiCostPage() {
           ]} />
         </Section>
       </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Voice notes are turned into text on Mizan's own server and cost nothing extra.</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">Voice notes are turned into text on Mizan's own server and cost nothing extra.</p>
     </div>
   );
 }

@@ -14,7 +14,7 @@ type Props = {
   /** "auth" = dark signup; "app" = settings; "onboarding" = wizard (softer rounded cards). */
   variant?: "auth" | "app" | "onboarding";
   disabled?: boolean;
-  /** Footer under the total (e.g. "14 days free"). */
+  /** Footer under the total (e.g. "14 days free"), shown with the prices only. */
   totalNote?: string;
 };
 
@@ -109,7 +109,7 @@ export function ModulePicker({ value, onChange, recommended, prices = {}, pricin
   const on = new Set<ModuleKey>([...CORE_MODULES, ...value]);
   const optional = MODULES.filter((m) => !m.core);
   const currency = pricing?.currency || "MAD";
-  const showPrices = !!pricing;
+  const showPrices = !!pricing?.chargingOn;
   const total = monthlyTotal([...on], prices, pricing);
   const yearMonths = pricing?.yearlyMonths ?? 10;
 

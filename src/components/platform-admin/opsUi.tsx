@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, CircleDashed, HelpCircle, Loader2, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Use } from "@/lib/opsApi";
 import { ago, when } from "@/lib/opsFormat";
 import { personName } from "@/lib/opsPeople";
 import { opsBtnGhost, opsCard, opsInput, opsLink, opsMuted, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
@@ -48,8 +49,8 @@ export function Section({ title, note, action, children, className }: {
     <section className={cn(opsCard, "min-w-0 p-4 sm:p-6", className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
-          {note ? <p className="mt-0.5 max-w-prose text-sm text-slate-500 dark:text-slate-400">{note}</p> : null}
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
+          {note ? <p className="mt-0.5 max-w-prose text-sm text-slate-600 dark:text-slate-300">{note}</p> : null}
         </div>
         {action}
       </div>
@@ -75,7 +76,7 @@ export function Stat({ label, value, meaning, to, tone }: {
       >
         {value}
       </p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{meaning}</p>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{meaning}</p>
     </>
   );
   const shape = "block min-w-0 rounded-lg bg-slate-50 p-4 dark:bg-slate-800/50";
@@ -123,14 +124,14 @@ export function OpsTable<T>({ columns, rows, rowKey, empty, busy }: {
   columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; empty: string; busy?: boolean;
 }) {
   if (!rows.length) {
-    return <p className="px-1 py-6 text-center text-sm text-slate-500 dark:text-slate-400">{empty}</p>;
+    return <p className="px-1 py-8 text-center text-base text-slate-500 dark:text-slate-400">{empty}</p>;
   }
   return (
-    <table className={cn("block w-full text-left text-sm md:table", busy && "opacity-60")}>
+    <table className={cn("block w-full text-left text-[15px] md:table", busy && "opacity-60")}>
       <thead className="hidden md:table-header-group">
         <tr>
           {columns.map((c) => (
-            <th key={c.head} scope="col" className={cn("px-3 pb-2 text-xs font-semibold text-slate-500 dark:text-slate-400", c.right && "text-right")}>
+            <th key={c.head} scope="col" className={cn("px-3 pb-2 text-sm font-semibold text-slate-500 dark:text-slate-400", c.right && "text-right")}>
               {c.head}
             </th>
           ))}
@@ -149,7 +150,7 @@ export function OpsTable<T>({ columns, rows, rowKey, empty, busy }: {
                   c.className,
                 )}
               >
-                {i > 0 ? <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400 md:hidden">{c.head}</span> : null}
+                {i > 0 ? <span className="shrink-0 text-sm text-slate-500 dark:text-slate-400 md:hidden">{c.head}</span> : null}
                 <div className={cn("min-w-0 break-words", i > 0 && "text-right md:text-left", c.right && "md:text-right")}>{c.cell(row)}</div>
               </td>
             ))}
@@ -195,11 +196,17 @@ export function When({ at }: { at: string | null | undefined }) {
   return <time dateTime={at} title={new Date(at).toLocaleString("en-GB")}>{ago(at)}</time>;
 }
 
+/** The person's answer to "how is this business doing?", in words that need no explaining. */
+export const USE: Record<Use, { tone: Tone; word: string }> = {
+  using: { tone: "ok", word: "Using it" }, stopped: { tone: "bad", word: "Stopped using it" }, never: { tone: "warn", word: "Never started" },
+  new: { tone: "off", word: "Just joined" }, closed: { tone: "off", word: "Closed" },
+};
+
 export function More({ label, children }: { label: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-xs font-semibold text-[var(--ops-ink)] hover:underline">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-sm font-semibold text-[var(--ops-ink)] hover:underline">
         {open ? "Hide" : label}
       </button>
       {open ? <div className="mt-2">{children}</div> : null}

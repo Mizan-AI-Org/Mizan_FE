@@ -45,7 +45,7 @@ export default function UsersPage() {
           { head: "Role", cell: (u) => (
             <span className="inline-flex flex-wrap items-center gap-2">
               {u.is_platform_operator || u.is_staff ? "Mizan operator" : plainWord(u.role)}
-              {u.is_superuser ? <span className={opsBadgeViolet}>Superuser</span> : null}
+              {u.is_superuser ? <span className={opsBadgeViolet}>Full access</span> : null}
             </span>
           ) },
           { head: "Account", cell: (u) => <Status tone={u.is_active ? "ok" : "off"}>{u.is_active ? "Active" : "Disabled"}</Status> },

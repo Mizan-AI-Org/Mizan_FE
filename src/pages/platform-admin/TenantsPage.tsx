@@ -1,21 +1,22 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { opsGet, type Health, type OpsTenant, type Stamp } from "@/lib/opsApi";
-import { count, mad, plural, usd } from "@/lib/opsFormat";
+import { Link, useSearchParams } from "react-router-dom";
+import { opsGet, type OpsTenant, type Stamp, type Use } from "@/lib/opsApi";
+import { count, mad, plural } from "@/lib/opsFormat";
 import { personName } from "@/lib/opsPeople";
-import { Choice, OpsTable, PageHeader, PageState, Section, Status, When, opsWide, type Tone } from "@/components/platform-admin/opsUi";
+import { Choice, OpsTable, PageHeader, PageState, Section, Status, USE, When, opsWide } from "@/components/platform-admin/opsUi";
 import { BillingState } from "@/pages/platform-admin/RevenuePage";
 import { opsInput, opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
 
-export const HEALTH: Record<Health, { tone: Tone; word: string }> = {
-  risk: { tone: "bad", word: "At risk" }, watch: { tone: "warn", word: "Watch" },
-  good: { tone: "ok", word: "Healthy" }, off: { tone: "off", word: "Switched off" },
-};
+/** What the status word already says is not repeated under it. */
+const SAID = ["Never started using Mizan", "New, still setting up", "Account switched off"];
+const ORDER: Record<Use, number> = { stopped: 0, never: 1, new: 2, using: 3, closed: 4 };
 
 export default function TenantsPage() {
   const [q, setQ] = useState("");
-  const [health, setHealth] = useState<Health | "all">("all");
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("show") ?? "";
+  const show: Use | "all" = wanted in USE ? (wanted as Use) : "all";
   const { data, error, refetch } = useQuery({
     queryKey: ["ops-tenants"], queryFn: () => opsGet<Stamp & { count: number; results: OpsTenant[] }>("tenants"),
   });
@@ -25,20 +26,21 @@ export default function TenantsPage() {
   const found = data.results.filter((t) =>
     `${t.name} ${t.email} ${t.owner?.name ?? ""} ${t.owner?.email ?? ""}`.toLowerCase().includes(words)
     || (digits.length >= 4 && `${t.phone} ${t.owner?.phone ?? ""}`.replace(/[^\d ]/g, "").includes(digits)));
-  const n = (h: Health) => found.filter((t) => t.health === h).length;
-  const rows = health === "all" ? found : found.filter((t) => t.health === health);
+  const n = (use: Use) => found.filter((t) => t.use === use).length;
+  const rows = (show === "all" ? [...found] : found.filter((t) => t.use === show)).sort((a, b) => ORDER[a.use] - ORDER[b.use]);
+  // The backend calls every open business "free" while charging is off, and none while it is on.
+  const billed = !data.results.some((t) => t.money.state === "free");
   return (
     <div className={opsWide}>
       <PageHeader title="Businesses" updatedAt={data.updated_at}>
-        Every customer business: what it pays, how much it uses Mizan, and why it needs attention. The ones at risk come first.
+        Every customer business, the ones that may need a call first. Open one to see its people, modules and numbers.
       </PageHeader>
       <Section title={plural(rows.length, "business", "businesses")} action={
         <div className="flex flex-wrap items-center gap-2">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, owner or phone" aria-label="Search businesses" className={`${opsInput} w-full sm:w-64`} />
-          <Choice label="Health" value={health} onChange={setHealth} options={[
-            { value: "all", label: `All ${found.length}` }, { value: "risk", label: `At risk ${n("risk")}` },
-            { value: "watch", label: `Watch ${n("watch")}` }, { value: "good", label: `Healthy ${n("good")}` },
-            ...(n("off") ? [{ value: "off" as const, label: `Off ${n("off")}` }] : []),
+          <Choice<Use | "all"> label="Show" value={show} onChange={(v) => setParams(v === "all" ? {} : { show: v }, { replace: true })} options={[
+            { value: "all", label: `All ${found.length}` },
+            ...(["using", "stopped", "never", "new", "closed"] as const).filter((u) => n(u) || u === show).map((u) => ({ value: u, label: `${USE[u].word} ${n(u)}` })),
           ]} />
         </div>
       }>
@@ -49,23 +51,24 @@ export default function TenantsPage() {
               <p className={opsMuted}>{t.owner ? personName(t.owner.name) : "No owner account"}</p>
             </div>
           ) },
-          { head: "Health", cell: (t) => (
-            <div className="space-y-1">
-              <Status tone={HEALTH[t.health].tone}>{HEALTH[t.health].word}</Status>
-              {t.reasons.map((r) => <p key={r} className="text-xs text-slate-600 dark:text-slate-300">{r}</p>)}
-            </div>
-          ) },
+          { head: "Status", cell: (t) => {
+            const more = t.reasons.filter((r) => !SAID.includes(r) && !r.startsWith("Not used for"));
+            return (
+              <div className="space-y-1">
+                <Status tone={USE[t.use].tone}>{USE[t.use].word}</Status>
+                {more.map((r) => <p key={r} className="text-sm text-slate-600 dark:text-slate-300">{r}</p>)}
+              </div>
+            );
+          } },
           { head: "Last used", cell: (t) => <When at={t.last_used_at} /> },
-          { head: "People, 7 days", right: true, cell: (t) => `${count(t.people_used_7d)} of ${count(t.people)}` },
-          { head: "Locations", right: true, cell: (t) => count(t.locations.filter((l) => l.is_active).length || 1) },
-          { head: "Billing", cell: (t) => <BillingState money={t.money} /> },
-          { head: "Monthly value", right: true, cell: (t) => mad(t.money.monthly_ht) },
-          { head: "Owes", right: true, cell: (t) => (t.money.balance_ttc ? mad(t.money.balance_ttc) : "Nothing") },
-          { head: "AI cost, 30 days", right: true, cell: (t) => usd(t.ai_usd_30d) },
+          { head: "People using it, 7 days", right: true, cell: (t) => `${count(t.people_used_7d)} of ${count(t.people)}` },
+          ...(billed ? [
+            { head: "Billing", cell: (t: OpsTenant) => <BillingState money={t.money} /> },
+            { head: "Owes", right: true, cell: (t: OpsTenant) => (t.money.balance_ttc ? mad(t.money.balance_ttc) : "Nothing") },
+          ] : []),
         ]} />
-        <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-          At risk: overdue, paused, or not used for 7 days. Watch: trial over, setup not finished, or Miya or WhatsApp failing.
-          Monthly value is before tax and only counts as revenue once the business is billed.
+        <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+          Stopped using it: nobody has used Mizan for 7 days or more. Never started: the account exists, but nobody has ever used it.
         </p>
       </Section>
     </div>

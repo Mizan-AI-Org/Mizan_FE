@@ -145,6 +145,9 @@ const PlatformConversationDetailPage = React.lazy(
 const PlatformMiyaPerformancePage = React.lazy(
   () => import("./pages/platform-admin/MiyaPerformancePage")
 );
+const PlatformNotFoundPage = React.lazy(
+  () => import("./pages/platform-admin/OpsNotFoundPage")
+);
 const PlatformBriefingsPage = React.lazy(
   () => import("./pages/platform-admin/BriefingsPage")
 );
@@ -344,6 +347,7 @@ const App = () => {
                     element={<PlatformConversationDetailPage />}
                   />
                   <Route path="agent/quality" element={<PlatformMiyaPerformancePage />} />
+                  <Route path="*" element={<PlatformNotFoundPage />} />
                 </Route>
               </Route>
 

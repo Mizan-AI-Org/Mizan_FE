@@ -9,10 +9,12 @@ export function verdicts(d: Today): Verdict[] {
   const { money, customers, messages, miya, system } = d;
   const open = (...areas: string[]) => d.alerts.filter((a) => areas.includes(a.area));
 
-  if (money.overdue_count) {
+  if (money.charging_on === false && !d.billing_todo_count) {
+    out.push({ area: "Money", tone: "off", word: "Not charging", reason: "Charging is off. Nobody is billed.", to: "/admin/revenue" });
+  } else if (money.overdue_count) {
     out.push({ area: "Money", tone: "bad", word: "Act now", reason: `${mad(money.overdue_ttc)} overdue on ${plural(money.overdue_count, "invoice")}`, to: "/admin/revenue" });
   } else if (d.billing_todo_count) {
-    out.push({ area: "Money", tone: "warn", word: "To do", reason: `${plural(d.billing_todo_count, "billing task")} waiting for you`, to: "/admin/billing" });
+    out.push({ area: "Money", tone: "warn", word: "To do", reason: `${plural(d.billing_todo_count, "task")} waiting for you`, to: "/admin/billing" });
   } else if (money.waiting_tenants) {
     out.push({ area: "Money", tone: "warn", word: "Not billed", reason: `${plural(money.waiting_tenants, "customer")} on trial or not billed yet`, to: "/admin/revenue" });
   } else {

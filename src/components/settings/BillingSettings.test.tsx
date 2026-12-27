@@ -37,7 +37,7 @@ const invoice = {
 };
 const overview = (over: Partial<BillingOverview> = {}) =>
   ({
-    moduleBilling: true, status: "unpaid", state: "due", interval: "month", trialEndsAt: null, trialDaysLeft: null,
+    chargingOn: true, moduleBilling: true, status: "unpaid", state: "due", interval: "month", trialEndsAt: null, trialDaysLeft: null,
     nextInvoiceAt: null, suspended: false, locations: 1, current: quote, monthly: quote, yearly: quote, bundleOffers: [],
     openInvoices: [invoice], balanceDue: 936, invoices: [invoice],
     paymentInstructions: { beneficiary: "Mizan SARL", bankName: "CIH", rib: "011780", swift: "", instructions: "", contactEmail: "", taxLabel: "TVA", taxRate: 20 },
@@ -91,5 +91,15 @@ describe("BillingSettings payment UX", () => {
     mount();
     expect(await screen.findByRole("button", { name: "billing.cancel_sub.keep_sub" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "billing.cancel_sub.title" })).toBeNull();
+  });
+});
+
+describe("While charging is off", () => {
+  it("says Mizan is free and shows no price, trial or payment button", async () => {
+    getBillingOverview.mockResolvedValue(overview({ chargingOn: false, state: "active", openInvoices: [], invoices: [], balanceDue: 0 }));
+    const { container } = mount();
+    await screen.findByText("billing.free.title");
+    expect(container.textContent).not.toMatch(/MAD|hero|change_plan|cancel/);
+    expect(container.querySelector("button")).toBeNull();
   });
 });

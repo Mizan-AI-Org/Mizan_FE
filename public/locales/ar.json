@@ -5501,6 +5501,8 @@
   "billing.due_on": "خاص يتخلص قبل {{date}}",
   "billing.overdue_since": "متأخرة من {{date}}",
   "billing.reported_on": "تبلغ الأداء {{date}} (المرجع {{ref}}): Mizan كيتأكد",
+  "billing.free.title": "ميزان فابور دابا",
+  "billing.free.desc": "ما كاين ما يتخلّص وما كاين حتى اشتراك. غادي نعلموك قبل ما يتبدّل أي حاجة.",
   "billing.hero.trial": "تجربة مجانية: باقي {{days}} يوم",
   "billing.hero.trial_detail": "الفاتورة الأولى {{date}}: {{amount}} مع الضريبة. حتى حاجة قبل.",
   "billing.hero.trial_over": "سالات التجربة",
@@ -7442,5 +7444,18 @@
   "planning_rules.empty": "ما كاين حتى قاعدة دابا.",
   "planning_rules.saved": "تسجلات القاعدة",
   "planning_rules.error": "ما قدرناش نسجلو القاعدة",
-  "planning_rules.banner_title": "تخطيط هاد السيمانة ما كيحترمش القواعد ديالك"
+  "planning_rules.banner_title": "تخطيط هاد السيمانة ما كيحترمش القواعد ديالك",
+  "dashboard.project.filter_status": "الحالة",
+  "dashboard.project.filter_owner": "المسؤول",
+  "dashboard.project.assign": "إسناد",
+  "dashboard.project.deadline": "الموعد النهائي",
+  "dashboard.project.close": "إغلاق",
+  "dashboard.tasks_demands.status_completed": "منجزة",
+  "onboarding.preferences.q_briefs": "في أي وقت نرسل موجز الصباح وموجز المساء؟",
+  "onboarding.preferences.q_briefs_hint": "يتوصل بها المالكون والمشرفون والمدراء عبر واتساب، حسب توقيت المؤسسة.",
+  "onboarding.preferences.morning_brief": "موجز الصباح",
+  "onboarding.preferences.evening_brief": "موجز المساء",
+  "staff.jobs": "الوظائف",
+  "staff.sites": "المواقع",
+  "staff.sites_hint": "اتركه فارغًا للعمل في جميع المواقع."
 }

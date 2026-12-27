@@ -60,7 +60,7 @@ export default function AlertsPage() {
       </Section>
       <Section title={open === "1" ? plural(d.count, "open alert") : "Every alert, last 90 days"}>
         <OpsTable rows={d.results} rowKey={(a) => a.id} busy={isFetching} empty="No alerts." columns={[
-          { head: "Problem", cell: (a) => <div><p className="font-semibold text-slate-900 dark:text-white">{a.title}</p><p className="max-w-prose text-xs text-slate-600 dark:text-slate-300">{a.body}</p></div> },
+          { head: "Problem", cell: (a) => <div><p className="font-semibold text-slate-900 dark:text-white">{a.title}</p><p className="max-w-prose text-sm text-slate-600 dark:text-slate-300">{a.body}</p></div> },
           { head: "Level", cell: (a) => <Status tone={a.resolved_at ? "ok" : a.severity === "critical" ? "bad" : "warn"}>{a.resolved_at ? "Cleared" : a.severity === "critical" ? "Act now" : "Look into it"}</Status> },
           { head: "Started", cell: (a) => <When at={a.first_seen} /> },
           { head: "Cleared", cell: (a) => (a.resolved_at ? <When at={a.resolved_at} /> : "Still open") },

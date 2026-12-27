@@ -26,6 +26,8 @@ export function useModules() {
     /** What the tenant chose (and pays for); differs from `enabled` while paid modules are paused for an overdue bill. */
     selected: query.data?.selected ?? enabled,
     suspended: !!query.data?.suspended,
+    /** False while Mizan is free for everyone, and until we know: no price, trial or invoice is shown. */
+    chargingOn: !!query.data?.pricing?.chargingOn,
     canEdit: !!query.data?.canEdit,
     isLoading: query.isLoading,
   };

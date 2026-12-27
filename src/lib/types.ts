@@ -95,6 +95,8 @@ export interface ModuleCatalogEntry {
 }
 
 export interface ModulePricing {
+    /** False while Mizan is free for everyone: no price is sent and none is shown. */
+    chargingOn?: boolean;
     currency: string;
     platformMonthly: number;
     locationMonthly?: number;
@@ -209,6 +211,8 @@ export interface BillingBundleOffer {
 export type BillingState = "trial" | "trial_over" | "active" | "due" | "overdue" | "suspended" | "canceled" | "inactive" | "none";
 
 export interface BillingOverview {
+    /** False while nobody is billed. */
+    chargingOn?: boolean;
     moduleBilling: boolean;
     status: string;
     state: BillingState;

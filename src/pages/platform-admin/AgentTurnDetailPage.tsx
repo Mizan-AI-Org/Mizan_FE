@@ -1,178 +1,91 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 import { duration, when } from "@/lib/opsFormat";
+import { opsUserMessagePlainText, plainMessage } from "@/lib/opsConversationMessage";
 import { channelName, personName } from "@/lib/opsPeople";
 import OpsBackNav from "@/components/platform-admin/OpsBackNav";
-import { platformApi, type PlatformAgentTurnDetail } from "@/lib/platformApi";
-import {
-  opsBadgeDanger,
-  opsBadgeOk,
-  opsCard,
-  opsLink,
-  opsMuted,
-  opsPage,
-  opsSubtitle,
-  opsTitle,
-} from "@/components/platform-admin/opsStyles";
+import { AnswerResult } from "@/pages/platform-admin/AgentTurnsPage";
+import { PageState, Section, Status } from "@/components/platform-admin/opsUi";
+import { platformApi } from "@/lib/platformApi";
+import { opsBtnGhost, opsLink, opsMuted, opsPage, opsSubtitle, opsTitle } from "@/components/platform-admin/opsStyles";
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+function Raw({ value }: { value: Record<string, unknown> }) {
+  if (!Object.keys(value).length) return null;
+  return <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-950 dark:text-slate-300">{JSON.stringify(value, null, 2)}</pre>;
 }
 
 export default function AgentTurnDetailPage() {
   const { id = "" } = useParams();
-
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["platform-agent-turn", id],
-    queryFn: () => platformApi.agentTurn(id),
-    enabled: !!id,
-  });
-
-  if (isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--ops-ink)]" />
-      </div>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <div className="p-8 text-rose-600">{(error as Error)?.message || "Turn not found"}</div>
-    );
-  }
-
-  const createdAt = when(data.created_at);
-  const executions = Array.isArray(data.capability_executions) ? data.capability_executions : [];
-  const runMeta = asRecord(data.run_metadata);
-  const tenantId = data.restaurant || null;
-  const userId = data.user || null;
-
+  const { data: d, error, refetch } = useQuery({ queryKey: ["platform-agent-turn", id], queryFn: () => platformApi.agentTurn(id), enabled: !!id });
+  if (!d || error) return <div className={opsPage}><PageState error={error} onRetry={refetch} /></div>;
+  const tools = Array.isArray(d.capability_executions) ? d.capability_executions : [];
+  const words = "whitespace-pre-wrap break-words text-base text-slate-800 dark:text-slate-100";
   return (
     <div className={opsPage}>
       <OpsBackNav to="/admin/agent/turns" label="Answers" />
-
-      <header>
-        <h2 className={opsTitle}>One answer</h2>
-        <p className={opsSubtitle}>
-          {createdAt}, {channelName(data.channel)}, {data.total_ms ? `answered in ${duration(data.total_ms)}` : "answer time not measured"}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className={opsTitle}>One answer</h2>
+          <p className={opsSubtitle}>
+            {d.user ? <Link to={`/admin/users/${d.user}`} className={opsLink}>{personName(d.user_name)}</Link> : "Unknown person"}
+            {d.restaurant ? <> at <Link to={`/admin/tenants/${d.restaurant}`} className={opsLink}>{d.restaurant_name || "a business without a name"}</Link></> : null}
+            , {when(d.created_at)} on {channelName(d.channel)}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2"><AnswerResult ok={d.execution_success} />{d.corrected ? <Status tone="warn">Worth checking</Status> : null}</div>
+        </div>
+        {d.conversation_id ? <Link to={`/admin/agent/conversations/${encodeURIComponent(d.conversation_id)}`} className={opsBtnGhost}>Open the whole chat</Link> : null}
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Info
-          label="Person"
-          value={userId ? personName(data.user_name) : "Unknown person"}
-          link={userId ? `/admin/users/${userId}` : undefined}
-        />
-        <Info
-          label="Business"
-          value={data.restaurant_name || "No business"}
-          link={tenantId ? `/admin/tenants/${tenantId}` : undefined}
-        />
-        <Info
-          label="Chat"
-          value={data.conversation_id ? "Open the whole chat" : "Not part of a chat"}
-          link={
-            data.conversation_id
-              ? `/admin/agent/conversations/${encodeURIComponent(data.conversation_id)}`
-              : undefined
-          }
-        />
-        <Info label="What Miya understood" value={data.interpreted_intent || "Not recorded"} />
-        <Info label="Tool used" value={data.primary_capability || "None"} />
-        <Info label="Version" value={data.deploy_version || "Not recorded"} />
-        <Info
-          label="Result"
-          value={
-            data.execution_success === true
-              ? "Worked"
-              : data.execution_success === false
-                ? "Failed"
-                : "Unknown"
-          }
-        />
-      </div>
-
-      <section className={`${opsCard} p-5 space-y-3`}>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">What they wrote</h3>
-        <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-          {data.input_text || "Nothing typed"}
-        </p>
-      </section>
-
-      <section className={`${opsCard} p-5 space-y-3`}>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">What Miya answered</h3>
-        <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-          {data.response_text || "No answer"}
-        </p>
-        {data.user_thumbs_up !== null && data.user_thumbs_up !== undefined ? (
-          <p className={`text-xs ${opsMuted}`}>
-            Their feedback: {data.user_thumbs_up ? "good answer" : "bad answer"}
-            {data.user_feedback_text ? `. ${data.user_feedback_text}` : ""}
-          </p>
-        ) : null}
-      </section>
-
-      {executions.length > 0 ? (
-        <section className={`${opsCard} p-5 space-y-4`}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Tools Miya used ({executions.length})
-          </h3>
-          {executions.map((cap) => (
-            <div
-              key={cap.id}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-sm font-semibold">{cap.capability_name}</span>
-                {cap.execution_success ? (
-                  <span className={opsBadgeOk}>Worked</span>
-                ) : cap.execution_success === false ? (
-                  <span className={opsBadgeDanger}>Failed</span>
-                ) : null}
-              </div>
-              <p className={`text-xs ${opsMuted}`}>
-                Permission: {cap.authorization_result || "not recorded"}, {duration(cap.total_ms)}
-                {cap.execution_error_code ? `, error ${cap.execution_error_code}` : ""}
-              </p>
-              {Object.keys(asRecord(cap.input_parameters)).length > 0 ? (
-                <pre className="text-xs overflow-x-auto rounded bg-slate-50 dark:bg-slate-950 p-2 text-slate-600 dark:text-slate-400">
-                  {JSON.stringify(cap.input_parameters, null, 2)}
-                </pre>
-              ) : null}
-            </div>
-          ))}
-        </section>
+      {d.problem || d.corrected ? (
+        <Section title={d.problem ? "What went wrong" : "Why to check it"}>
+          {d.problem ? (
+            <>
+              <p className="text-base font-semibold text-slate-900 dark:text-white">{d.problem}</p>
+              {d.problem_meaning ? <p className="mt-1 max-w-prose text-slate-600 dark:text-slate-300">{d.problem_meaning}</p> : null}
+            </>
+          ) : (
+            <p className="max-w-prose text-slate-700 dark:text-slate-200">The answer was sent, but Mizan added a correction to it, such as &quot;this is not done&quot;. Compare it with the question: sometimes the correction itself is the mistake.</p>
+          )}
+        </Section>
       ) : null}
+      <Section title="What they wrote"><p className={words}>{opsUserMessagePlainText(d.input_text || "") || "Nothing typed"}</p></Section>
+      <Section title="What Miya answered">
+        <p className={words}>{plainMessage(d.response_text) || "No answer was recorded."}</p>
+        <p className={`mt-4 ${opsMuted}`}>
+          {d.total_ms ? `Answered in ${duration(d.total_ms)}.` : "The answer time was not measured."}
+          {typeof d.user_thumbs_up === "boolean" ? ` They said it was a ${d.user_thumbs_up ? "good" : "bad"} answer${d.user_feedback_text ? `: ${d.user_feedback_text}` : "."}` : ""}
+        </p>
+      </Section>
 
-      {Object.keys(runMeta).length > 0 ? (
-        <section className={`${opsCard} p-5 space-y-3`}>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Technical details</h3>
-          <pre className="text-xs overflow-x-auto rounded bg-slate-50 dark:bg-slate-950 p-3 text-slate-600 dark:text-slate-400">
-            {JSON.stringify(runMeta, null, 2)}
-          </pre>
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-function Info({ label, value, link }: { label: string; value: string; link?: string }) {
-  return (
-    <div className={`${opsCard} px-4 py-3`}>
-      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-        {label}
-      </p>
-      {link ? (
-        <Link to={link} className={`mt-1 block text-sm ${opsLink}`}>{value}</Link>
-      ) : (
-        <p className="mt-1 text-sm text-slate-900 dark:text-slate-100 break-all">{value}</p>
-      )}
+      <details className="group">
+        <summary className={`${opsBtnGhost} cursor-pointer list-none`}>Technical details, for a developer</summary>
+        <div className="mt-4 space-y-6">
+          <Section title="About this answer">
+            <dl className="grid gap-4 text-sm sm:grid-cols-2">
+              {([["What Miya understood", d.interpreted_intent], ["Tool used", d.primary_capability], ["Error code", d.execution_error_code], ["Version", d.deploy_version], ["Answer number", d.id]] as const)
+                .map(([label, value]) => <div key={label} className="min-w-0"><dt className={opsMuted}>{label}</dt><dd className="mt-0.5 break-all text-slate-900 dark:text-slate-100">{value || "None"}</dd></div>)}
+            </dl>
+          </Section>
+          {tools.length ? (
+            <Section title={`Tools Miya used: ${tools.length}`}>
+              <ul className="space-y-5">
+                {tools.map((t) => (
+                  <li key={t.id} className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-3"><span className="break-all font-mono text-sm font-semibold">{t.capability_name}</span><AnswerResult ok={t.execution_success} /></div>
+                    <p className={opsMuted}>Permission: {t.authorization_result || "not recorded"}, {duration(t.total_ms)}{t.execution_error_code ? `, error ${t.execution_error_code}` : ""}</p>
+                    <Raw value={asRecord(t.input_parameters)} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+          {Object.keys(asRecord(d.run_metadata)).length ? <Section title="Everything recorded"><Raw value={asRecord(d.run_metadata)} /></Section> : null}
+        </div>
+      </details>
     </div>
   );
 }
