@@ -7444,5 +7444,18 @@
   "planning_rules.empty": "No rules yet.",
   "planning_rules.saved": "Rule saved",
   "planning_rules.error": "Could not save the rule",
-  "planning_rules.banner_title": "This week's planning breaks your rules"
+  "planning_rules.banner_title": "This week's planning breaks your rules",
+  "dashboard.project.filter_status": "Status",
+  "dashboard.project.filter_owner": "Owner",
+  "dashboard.project.assign": "Assign",
+  "dashboard.project.deadline": "Deadline",
+  "dashboard.project.close": "Close",
+  "dashboard.tasks_demands.status_completed": "Done",
+  "onboarding.preferences.q_briefs": "When should the morning and evening briefs go out?",
+  "onboarding.preferences.q_briefs_hint": "Owners, admins and managers get these on WhatsApp, in the business time zone.",
+  "onboarding.preferences.morning_brief": "Morning brief",
+  "onboarding.preferences.evening_brief": "Evening brief",
+  "staff.jobs": "Jobs",
+  "staff.sites": "Sites",
+  "staff.sites_hint": "Leave empty to work at every site."
 }
