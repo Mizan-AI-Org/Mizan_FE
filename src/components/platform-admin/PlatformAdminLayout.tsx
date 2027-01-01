@@ -8,20 +8,15 @@ import type { PlatformMe } from "@/lib/platformApi";
 import BrandLogo from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserAvatarMenu } from "@/components/layout/UserAvatarMenu";
-import { ALL_PAGES, NAV_GROUPS, breadcrumb, iconFor, locate } from "@/components/platform-admin/opsNav";
+import { ALL_PAGES, breadcrumb, locate } from "@/components/platform-admin/opsNav";
 import { OpsHelp } from "@/components/platform-admin/OpsHelp";
 import { OpsSearch } from "@/components/platform-admin/OpsSearch";
+import { OpsSidebarNav } from "@/components/platform-admin/OpsSidebarNav";
 import {
   Sidebar,
   SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
@@ -84,50 +79,19 @@ export default function PlatformAdminLayout() {
   return (
     <SidebarProvider>
       <div className="ops flex min-h-dvh w-full bg-slate-50 text-foreground dark:bg-slate-950">
-        <Sidebar collapsible="icon" className="border-r border-slate-200 dark:border-slate-800">
-          <SidebarHeader className="p-3">
+        <Sidebar collapsible="icon" className="ops-sidebar border-r border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-950">
+          <SidebarHeader className="ops-sidebar-header">
             <button
               type="button"
               onClick={() => navigate("/admin")}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="ops-brand-btn"
             >
               <BrandLogo size="sm" />
-              <span className="truncate text-sm font-bold text-slate-900 group-data-[collapsible=icon]:hidden dark:text-white">
-                Mizan admin
-              </span>
+              <span className="ops-brand-title group-data-[collapsible=icon]:hidden">Mizan admin</span>
             </button>
           </SidebarHeader>
-          <SidebarContent>
-            {NAV_GROUPS.map((group) => (
-              <SidebarGroup key={group.id}>
-                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {group.pages.map((item) => {
-                      const clean = pathname.replace(/\/+$/, "");
-                      const active = clean === item.to || (item.to !== "/admin" && clean.startsWith(`${item.to}/`));
-                      const Icon = iconFor(item.to);
-                      const badge = item.badgeKey ? badges[item.badgeKey] : 0;
-                      return (
-                        <SidebarMenuItem key={item.to}>
-                          <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                            <Link to={item.to}>
-                              <Icon className="h-4 w-4 shrink-0" />
-                              <span>{item.label}</span>
-                              {badge ? (
-                                <span className="ml-auto rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-white dark:bg-white dark:text-slate-900">
-                                  {badge}
-                                </span>
-                              ) : null}
-                            </Link>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      );
-                    })}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ))}
+          <SidebarContent className="gap-0 overflow-x-hidden">
+            <OpsSidebarNav badges={badges} />
           </SidebarContent>
           <SidebarRail />
         </Sidebar>

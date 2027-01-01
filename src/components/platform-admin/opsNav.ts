@@ -6,10 +6,17 @@ import {
   Building2,
   ClipboardList,
   CreditCard,
+  FileText,
+  Landmark,
   LayoutDashboard,
   MessageCircle,
+  MessagesSquare,
+  Radar,
   Server,
+  ServerCrash,
   ShieldCheck,
+  Smartphone,
+  Sparkles,
   UserPlus,
   Users,
   Wallet,
@@ -19,6 +26,20 @@ import {
 /** Single sidebar navigation for platform admin (grouped SaaS console). */
 export type NavPage = { to: string; label: string; about: string; badgeKey?: string };
 export type NavGroup = { id: string; label: string; pages: NavPage[] };
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  overview: Radar,
+  customers: Users,
+  revenue: Wallet,
+  messaging: MessageCircle,
+  miya: Sparkles,
+  system: Server,
+  team: ShieldCheck,
+};
+
+export function groupIconFor(groupId: string): LucideIcon {
+  return GROUP_ICONS[groupId] ?? LayoutDashboard;
+}
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -90,22 +111,22 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/health": Server,
   "/admin/signups": UserPlus,
   "/admin/tenants": Building2,
-  "/admin/agencies": Building2,
+  "/admin/agencies": Landmark,
   "/admin/users": Users,
-  "/admin/revenue": Wallet,
+  "/admin/revenue": BarChart3,
   "/admin/billing": CreditCard,
-  "/admin/messages": MessageCircle,
-  "/admin/briefings": ClipboardList,
-  "/admin/whatsapp": MessageCircle,
-  "/admin/agent/quality": Bot,
+  "/admin/messages": MessagesSquare,
+  "/admin/briefings": FileText,
+  "/admin/whatsapp": Smartphone,
+  "/admin/agent/quality": Sparkles,
   "/admin/agent/errors": AlertTriangle,
-  "/admin/agent/turns": Bot,
-  "/admin/agent/cost": BarChart3,
+  "/admin/agent/turns": MessageCircle,
+  "/admin/agent/cost": Wallet,
   "/admin/alerts": AlertTriangle,
   "/admin/jobs": Activity,
-  "/admin/errors": Server,
+  "/admin/errors": ServerCrash,
   "/admin/operators": ShieldCheck,
-  "/admin/audit": Activity,
+  "/admin/audit": ClipboardList,
 };
 
 export function iconFor(path: string): LucideIcon {
