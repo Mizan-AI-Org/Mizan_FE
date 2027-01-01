@@ -6,6 +6,7 @@
   --ops-ink: #047857;
   --ops-soft: #ecfdf5;
   --ops-border: rgb(226 232 240);
+  --ops-nav-icon-size: 2rem;
 }
 
 .dark .ops {
@@ -20,4 +21,301 @@
 
 .dark .ops-page {
   background: rgb(2 6 23);
+}
+
+/* —— Sidebar chrome —— */
+.ops-sidebar-header {
+  padding: 0.875rem 0.75rem 0.5rem;
+}
+
+.ops-brand-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.ops-brand-btn:hover {
+  background: rgb(241 245 249);
+}
+
+.dark .ops-brand-btn:hover {
+  background: rgb(30 41 59);
+}
+
+.ops-brand-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgb(15 23 42);
+}
+
+.dark .ops-brand-title {
+  color: white;
+}
+
+.ops-nav-divider {
+  margin: 0.375rem 0.75rem;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--ops-border) 15%,
+    var(--ops-border) 85%,
+    transparent
+  );
+}
+
+.ops-nav-section-label {
+  margin: 0 0.5rem 0.375rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(148 163 184);
+}
+
+.dark .ops-nav-section-label {
+  color: rgb(100 116 139);
+}
+
+/* —— Collapsible group headers —— */
+.ops-nav-group-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgb(71 85 105);
+  outline: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.ops-nav-group-trigger:hover {
+  background: rgb(241 245 249);
+  color: rgb(15 23 42);
+}
+
+.dark .ops-nav-group-trigger {
+  color: rgb(148 163 184);
+}
+
+.dark .ops-nav-group-trigger:hover {
+  background: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+
+.ops-nav-group-trigger--active {
+  color: var(--ops-ink);
+}
+
+.ops-nav-group-icon {
+  display: flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  background: linear-gradient(145deg, rgb(255 255 255), rgb(248 250 252));
+  color: rgb(100 116 139);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+.dark .ops-nav-group-icon {
+  border-color: rgb(51 65 85);
+  background: linear-gradient(145deg, rgb(30 41 59), rgb(15 23 42));
+  color: rgb(148 163 184);
+}
+
+.ops-nav-group-trigger--active .ops-nav-group-icon {
+  border-color: rgb(16 185 129 / 0.35);
+  color: var(--ops-ink);
+  background: var(--ops-soft);
+}
+
+/* —— Nav rows —— */
+.ops-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.625rem;
+  padding: 0.4375rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgb(51 65 85);
+  outline: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.ops-nav-link:hover {
+  background: rgb(241 245 249);
+  color: rgb(15 23 42);
+}
+
+.dark .ops-nav-link {
+  color: rgb(203 213 225);
+}
+
+.dark .ops-nav-link:hover {
+  background: rgb(30 41 59);
+  color: white;
+}
+
+.ops-nav-link--nested {
+  padding-left: 0.375rem;
+}
+
+.ops-nav-nested {
+  position: relative;
+}
+
+.ops-nav-nested::before {
+  content: "";
+  position: absolute;
+  left: 1.375rem;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgb(226 232 240);
+}
+
+.dark .ops-nav-nested::before {
+  background: rgb(51 65 85);
+}
+
+.ops-nav-link--active {
+  background: var(--ops-soft);
+  color: rgb(6 78 59);
+  box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.22);
+}
+
+.dark .ops-nav-link--active {
+  color: rgb(167 243 208);
+  box-shadow: inset 0 0 0 1px rgb(52 211 153 / 0.25);
+}
+
+.ops-nav-icon {
+  display: flex;
+  height: var(--ops-nav-icon-size);
+  width: var(--ops-nav-icon-size);
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(226 232 240 / 0.95);
+  background: linear-gradient(160deg, rgb(255 255 255) 0%, rgb(248 250 252) 55%, rgb(241 245 249) 100%);
+  color: rgb(71 85 105);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.05),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.dark .ops-nav-icon {
+  border-color: rgb(51 65 85);
+  background: linear-gradient(160deg, rgb(51 65 85) 0%, rgb(30 41 59) 100%);
+  color: rgb(203 213 225);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.ops-nav-link:hover .ops-nav-icon {
+  transform: translateY(-1px);
+  border-color: rgb(16 185 129 / 0.25);
+}
+
+.ops-nav-link--active .ops-nav-icon {
+  border-color: transparent;
+  background: linear-gradient(145deg, #00c96a 0%, #00a85a 48%, #008f4d 100%);
+  color: white;
+  box-shadow:
+    0 4px 12px rgb(0 168 90 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+.ops-nav-icon-svg {
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+.ops-nav-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-nav-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #00a85a, #008f4d);
+  padding: 0.125rem 0.4375rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: white;
+  box-shadow: 0 2px 6px rgb(0 168 90 / 0.35);
+}
+
+.ops-nav-badge--group {
+  margin-left: 0;
+  margin-right: 0.25rem;
+  min-width: 1.25rem;
+  text-align: center;
+}
+
+/* Collapsed icon rail */
+.ops-nav-icon--sm {
+  height: 2rem;
+  width: 2rem;
+}
+
+.ops-nav-icon--active {
+  background: linear-gradient(145deg, #00c96a 0%, #00a85a 48%, #008f4d 100%);
+  color: white;
+  border-color: transparent;
+}
+
+.ops-nav-icon-only {
+  justify-content: center !important;
+}
+
+.ops-nav-dot {
+  position: absolute;
+  right: 0.35rem;
+  top: 0.35rem;
+  height: 0.4rem;
+  width: 0.4rem;
+  border-radius: 9999px;
+  background: #00a85a;
+  box-shadow: 0 0 0 2px rgb(255 255 255);
+}
+
+.dark .ops-nav-dot {
+  box-shadow: 0 0 0 2px rgb(15 23 42);
 }
