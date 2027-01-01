@@ -42,7 +42,7 @@ export default function TenantDetailPage() {
     onSuccess: (_res, suspended) => {
       setError(null);
       setAsking(null);
-      setOkMsg(suspended ? "Business suspended. Its briefings, reminders and recurring tasks stop. Its people can still sign in." : "Business open again.");
+      setOkMsg(suspended ? "Business suspended. Its people cannot use Mizan, Miya or WhatsApp until you open it again." : "Business open again.");
       qc.invalidateQueries({ queryKey: ["platform-tenant", id] });
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
       qc.invalidateQueries({ queryKey: ["ops-tenants"] });
@@ -141,7 +141,7 @@ export default function TenantDetailPage() {
           </Section>
           <Section title="Close this account" note="Two different things: a pause you can undo, and a deletion you cannot.">
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              <Closing title={data.suspended ? "Open it again" : "Suspend"} text={data.suspended ? "Briefings, reminders and recurring tasks start again." : "Briefings, reminders and recurring tasks stop. Its people can still sign in, and nothing is deleted."}>
+              <Closing title={data.suspended ? "Open it again" : "Suspend"} text={data.suspended ? "Briefings, reminders and recurring tasks start again. People can use Mizan again." : "People cannot sign in, use Miya or WhatsApp. Briefings and reminders stop. Nothing is deleted."}>
                 <button type="button" className={opsBtnGhost} onClick={() => { suspend.reset(); setAsking("suspend"); }}>{data.suspended ? "Open again" : "Suspend"}</button>
               </Closing>
               <Closing title="Delete for good" text="Removes the business, its people and everything they recorded. It cannot be brought back.">
@@ -169,7 +169,7 @@ export default function TenantDetailPage() {
       {asking === "suspend" ? (
         <ConfirmDialog title={data.suspended ? `Open ${data.name} again?` : `Suspend ${data.name}?`} action={data.suspended ? "Open again" : "Suspend"} danger={!data.suspended}
           busy={suspend.isPending} error={suspend.error} onConfirm={() => suspend.mutate(!data.suspended)} onClose={() => setAsking(null)}>
-          <p>{data.suspended ? "Its briefings, reminders and recurring tasks start again." : "Its briefings, reminders and recurring tasks stop. Its people can still sign in. You can open it again at any time."}</p>
+          <p>{data.suspended ? "Its people can use Mizan, Miya and WhatsApp again." : "Its people will be locked out of Mizan, Miya and WhatsApp until you open the business again. You can reverse this at any time."}</p>
         </ConfirmDialog>
       ) : null}
       {asking === "delete" ? (

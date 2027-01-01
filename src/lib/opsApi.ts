@@ -55,7 +55,27 @@ export type Service = {
   checks: number; avg_ms: number | null; history?: { at: string; ok: number; bad: number; ms: number | null }[];
 };
 
+export type OpsSignup = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  country: string;
+  language: string;
+  approval_status: string;
+  approval_note: string;
+  approval_decided_at: string | null;
+  created_at: string | null;
+  signup_alert_delivery: Record<string, unknown>;
+  owner: { id: string; name: string; email: string; phone: string } | null;
+  vertical: string;
+  modules: string[];
+  duplicate_hints: string[];
+};
+
 export type Today = Stamp & {
+  pending_signups?: OpsSignup[];
+  pending_signup_count?: number;
   alerts: OpsAlert[];
   billing_todo: { id: string; title: string; created_at: string; restaurant_id: string | null; restaurant_name?: string }[];
   billing_todo_count: number;

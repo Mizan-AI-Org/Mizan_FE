@@ -130,6 +130,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const resolvePostLoginPath = useCallback((userData: User) => {
+    const access = userData.access_state || "open";
+    if (access !== "open") {
+      return "/account-status";
+    }
     const role = String(userData.role || "").toUpperCase();
     const webRoles = ["SUPER_ADMIN", "OWNER", "ADMIN", "MANAGER", "SUPERVISOR"];
     if (!webRoles.includes(role)) {
@@ -503,7 +507,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     localStorage.setItem("refresh_token", data.tokens.refresh);
     markAuthenticatedUser(data.user as User);
     sessionCheckedRef.current = true;
-    navigate("/onboarding");
+    navigate(resolvePostLoginPath(data.user as User));
   };
 
   const logout = async () => {

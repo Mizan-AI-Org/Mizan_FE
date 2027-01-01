@@ -1,5 +1,5 @@
-import type { Side } from "@/components/platform-admin/opsNav";
 import type { OpsAlert, Today } from "@/lib/opsApi";
+export type Side = "business" | "technology";
 import { plural } from "@/lib/opsFormat";
 import { verdicts, type Verdict } from "@/lib/opsVerdicts";
 
@@ -77,9 +77,38 @@ function businessRows(d: Today): TodoRow[] {
 }
 
 const ORDER = { bad: 0, warn: 1, off: 2 };
+
+function signupTodoRows(d: Today): TodoRow[] {
+  const signups = d.pending_signups ?? [];
+  return signups.map((s) => ({
+    key: `signup-${s.id}`,
+    tone: "warn" as const,
+    label: "New signup",
+    title: s.name,
+    lines: [
+      s.owner?.name ? `Owner: ${s.owner.name}` : "",
+      s.duplicate_hints?.length ? `Possible duplicate: ${s.duplicate_hints[0]}` : "",
+    ].filter(Boolean),
+    to: "/admin/signups",
+    button: "Review signup",
+    billing: false,
+    alerts: [],
+  }));
+}
+
+function technologyRows(d: Today): TodoRow[] {
+  return d.alerts.filter((a) => sideOfAlert(a) === "technology").map(alertRow);
+}
+
 export function todoRows(d: Today, side: Side): TodoRow[] {
-  const rows = side === "business" ? businessRows(d) : d.alerts.filter((a) => sideOfAlert(a) === "technology").map(alertRow);
+  const rows = side === "business" ? businessRows(d) : technologyRows(d);
   return rows.sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);
+}
+
+/** Everything that needs an operator today (signups first, then business, then technology). */
+export function allTodoRows(d: Today): TodoRow[] {
+  const merged = [...signupTodoRows(d), ...businessRows(d), ...technologyRows(d)];
+  return merged.sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);
 }
 
 const AREAS: Record<Side, string[]> = { business: ["Money", "Customers", "Messages"], technology: ["Miya", "System"] };
@@ -87,6 +116,7 @@ export const sideVerdicts = (d: Today, side: Side) => verdicts(d).filter((v) => 
 /** Nobody writing to Miya is not a problem; a service nobody checked is. */
 export const doubts = (d: Today) => sideVerdicts(d, "technology").filter((v) => v.tone !== "ok" && !(v.area === "Miya" && v.tone === "unknown"));
 const waiting = (d: Today, side: Side) => todoRows(d, side).filter((r) => r.tone !== "off");
+const waitingRows = (d: Today) => allTodoRows(d).filter((r) => r.tone !== "off");
 
 /** The few words under each half of the switch. */
 export function sideStatus(d: Today, side: Side): { tone: Verdict["tone"]; word: string } {
@@ -107,13 +137,27 @@ export function sectionCounts(d: Today): Record<string, number> {
   const ids = new Set(d.customers.attention.map((t) => t.id));
   // While charging is off a task such as a new signup is about the customer: Money has nothing to show for it.
   const customers = businessRows(d).filter((r) => r.tone !== "off" && (ids.has(r.key) || r.key === "never-started" || (free && r.billing))).length;
-  return { money: free ? 0 : Math.max(d.billing_todo_count, d.money.overdue_count), customers, messages: open("messages"), system: open("system", "jobs"), miya: open("miya", "cost") };
+  return {
+    signups: d.pending_signup_count ?? d.pending_signups?.length ?? 0,
+    money: free ? 0 : Math.max(d.billing_todo_count, d.money.overdue_count),
+    customers,
+    messages: open("messages"),
+    system: open("system", "jobs"),
+    miya: open("miya", "cost"),
+  };
 }
 
 const list = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
-/** What the page opens with: the whole day in one sentence. */
-export function headline(d: Today, side: Side): string {
+export function headline(d: Today, side?: Side): string {
+  if (!side) {
+    const rows = waitingRows(d);
+    if (rows.length) return `${plural(rows.length, "thing")} ${rows.length === 1 ? "needs" : "need"} you`;
+    const doubt = doubts(d);
+    if (doubt.length) return doubt.map((v) => v.reason).join(". ");
+    return "Nothing needs you right now";
+  }
+  /** What the page opens with: the whole day in one sentence. */
   if (side === "technology") {
     const rows = waiting(d, side);
     if (rows.length) return `${plural(rows.length, "problem")} ${rows.length === 1 ? "needs" : "need"} you`;

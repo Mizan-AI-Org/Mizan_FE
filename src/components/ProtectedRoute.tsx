@@ -8,11 +8,14 @@ import { isTenantUserSession } from "@/lib/platformApi";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredRole?: string[];
+  /** Allow pending / declined / suspended tenants (account status page). */
+  allowRestrictedAccess?: boolean;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requiredRole = [],
+  allowRestrictedAccess = false,
 }) => {
   const { user, isLoading } = useAuth();
 
@@ -32,6 +35,11 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   // Tenant owners may still carry legacy is_platform_operator flags; restaurant_id wins.
   if (user.is_platform_operator === true && !isTenantUserSession(user)) {
     return <Navigate to="/admin" replace />;
+  }
+
+  const access = user.access_state || "open";
+  if (!allowRestrictedAccess && access !== "open") {
+    return <Navigate to="/account-status" replace />;
   }
 
   // CHEF / WAITER / STAFF / etc. work on WhatsApp only.
