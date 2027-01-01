@@ -11,9 +11,9 @@ export default function OpsNotFoundPage() {
       <PageHeader title="This page does not exist">The address may be old or mistyped. Search at the top, or pick a page below.</PageHeader>
       <Section title="Every page">
         <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {ALL_PAGES().map(({ section, page }) => (
+          {ALL_PAGES().map(({ group, page }) => (
             <li key={page.to}>
-              <Link to={page.to} className={opsLink}>{section.pages.length > 1 && page.label !== "Overview" ? page.label : page.to === "/admin/technology" ? "Today in Technology" : section.label}</Link>
+              <Link to={page.to} className={opsLink}>{group.pages.length > 1 && page.label !== "Overview" ? page.label : group.label}</Link>
               <p className="text-sm text-slate-600 dark:text-slate-300">{page.about}</p>
             </li>
           ))}

@@ -29,6 +29,7 @@ export interface User {
     is_platform_operator?: boolean;
     restaurant: string;
     restaurant_name: string;
+    access_state?: "open" | "pending" | "declined" | "suspended";
     restaurant_data?: {
         id: string;
         name: string;

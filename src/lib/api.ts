@@ -408,6 +408,20 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
       broadcastAuthExpired();
     }
   }
+  if (response.status === 403 && typeof window !== "undefined") {
+    const path = window.location.pathname;
+    if (!path.startsWith("/account-status") && !path.startsWith("/admin")) {
+      try {
+        const peek = (await response.clone().json()) as { code?: string; data?: { code?: string } };
+        const code = peek.code || peek.data?.code;
+        if (code === "approval_pending" || code === "approval_declined" || code === "account_suspended") {
+          window.location.assign("/account-status");
+        }
+      } catch {
+        /* caller handles body */
+      }
+    }
+  }
   return response;
 }
 

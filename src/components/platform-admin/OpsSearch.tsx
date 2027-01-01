@@ -5,7 +5,7 @@ import { Building2, FileText, Search, User, type LucideIcon } from "lucide-react
 import { cn } from "@/lib/utils";
 import { opsGet, type FoundInAdmin } from "@/lib/opsApi";
 import { NO_NAME, personName } from "@/lib/opsPeople";
-import { ALL_PAGES, SIDES } from "@/components/platform-admin/opsNav";
+import { ALL_PAGES, NAV_GROUPS } from "@/components/platform-admin/opsNav";
 import { opsInput } from "@/components/platform-admin/opsStyles";
 
 type Hit = { to: string; title: string; note: string; icon: LucideIcon };
@@ -15,13 +15,13 @@ export function pageHits(words: string): Hit[] {
   if (!parts.length) return [];
   const score = (label: string) => (label.toLowerCase().startsWith(parts[0]) ? 0 : 1);
   return ALL_PAGES()
-    .filter(({ section, page }) => parts.every((w) => `${page.label} ${section.label} ${page.about}`.toLowerCase().includes(w)))
+    .filter(({ group, page }) => parts.every((w) => `${page.label} ${group.label} ${page.about}`.toLowerCase().includes(w)))
     .sort((a, b) => score(a.page.label) - score(b.page.label)).slice(0, 5)
-    .map(({ side, section, page }) => ({ to: page.to, title: page.label === "Overview" ? section.label : page.label, note: `Page in ${SIDES[side].label}`, icon: FileText }));
+    .map(({ group, page }) => ({ to: page.to, title: page.label, note: `Page in ${group.label}`, icon: FileText }));
 }
 
 /** One box for businesses, people and pages. People are a name and a business, never an email or a phone number. */
-export function OpsSearch({ className }: { className?: string }) {
+export function OpsSearch({ className, inputId }: { className?: string; inputId?: string }) {
   const navigate = useNavigate();
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -62,6 +62,7 @@ export function OpsSearch({ className }: { className?: string }) {
     <div ref={box} role="search" className={cn("relative", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" aria-hidden />
       <input
+        id={inputId}
         type="search" role="combobox" aria-label="Find a business, a person or a page" placeholder="Find a business, person or page"
         aria-expanded={showing} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
         aria-activedescendant={showing && hits.length ? `${listId}-${chosen}` : undefined}

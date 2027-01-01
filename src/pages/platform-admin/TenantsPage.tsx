@@ -4,7 +4,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { opsGet, type OpsTenant, type Stamp, type Use } from "@/lib/opsApi";
 import { count, mad, plural } from "@/lib/opsFormat";
 import { personName } from "@/lib/opsPeople";
-import { Choice, OpsTable, PageHeader, PageState, Section, Status, USE, When, opsWide } from "@/components/platform-admin/opsUi";
+import { Choice, PageHeader, PageState, Section, Status, USE, When, opsWide } from "@/components/platform-admin/opsUi";
+import { OpsDataTable, type OpsDataColumn } from "@/components/platform-admin/OpsDataTable";
 import { BillingState } from "@/pages/platform-admin/RevenuePage";
 import { opsInput, opsLink, opsMuted } from "@/components/platform-admin/opsStyles";
 
@@ -30,6 +31,59 @@ export default function TenantsPage() {
   const rows = (show === "all" ? [...found] : found.filter((t) => t.use === show)).sort((a, b) => ORDER[a.use] - ORDER[b.use]);
   // The backend calls every open business "free" while charging is off, and none while it is on.
   const billed = !data.results.some((t) => t.money.state === "free");
+  const columns: OpsDataColumn<OpsTenant>[] = [
+    {
+      id: "name",
+      head: "Business",
+      sortValue: (t) => t.name,
+      cell: (t) => (
+        <div>
+          <Link to={`/admin/tenants/${t.id}`} className={opsLink}>
+            {t.name}
+          </Link>
+          <p className={opsMuted}>{t.owner ? personName(t.owner.name) : "No owner account"}</p>
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      head: "Status",
+      cell: (t) => {
+        const more = t.reasons.filter((r) => !SAID.includes(r) && !r.startsWith("Not used for"));
+        return (
+          <div className="space-y-1">
+            <Status tone={USE[t.use].tone}>{USE[t.use].word}</Status>
+            {more.map((r) => (
+              <p key={r} className="text-sm text-slate-600 dark:text-slate-300">
+                {r}
+              </p>
+            ))}
+          </div>
+        );
+      },
+    },
+    { id: "joined", head: "Joined", sortValue: (t) => t.created_at, cell: (t) => <When at={t.created_at} /> },
+    { id: "last", head: "Last used", sortValue: (t) => t.last_used_at, cell: (t) => <When at={t.last_used_at} /> },
+    {
+      id: "people",
+      head: "Active, 7 days",
+      right: true,
+      sortValue: (t) => t.people_used_7d,
+      cell: (t) => `${count(t.people_used_7d)} of ${count(t.people)}`,
+    },
+    ...(billed
+      ? ([
+          { id: "billing", head: "Billing", cell: (t: OpsTenant) => <BillingState money={t.money} /> },
+          {
+            id: "owes",
+            head: "Owes",
+            right: true,
+            sortValue: (t: OpsTenant) => t.money.balance_ttc,
+            cell: (t: OpsTenant) => (t.money.balance_ttc ? mad(t.money.balance_ttc) : "Nothing"),
+          },
+        ] as OpsDataColumn<OpsTenant>[])
+      : []),
+  ];
   return (
     <div className={opsWide}>
       <PageHeader title="Businesses" updatedAt={data.updated_at}>
@@ -44,29 +98,23 @@ export default function TenantsPage() {
           ]} />
         </div>
       }>
-        <OpsTable rows={rows} rowKey={(t) => t.id} empty="No business matches." columns={[
-          { head: "Business", cell: (t) => (
-            <div>
-              <Link to={`/admin/tenants/${t.id}`} className={opsLink}>{t.name}</Link>
-              <p className={opsMuted}>{t.owner ? personName(t.owner.name) : "No owner account"}</p>
-            </div>
-          ) },
-          { head: "Status", cell: (t) => {
-            const more = t.reasons.filter((r) => !SAID.includes(r) && !r.startsWith("Not used for"));
-            return (
-              <div className="space-y-1">
-                <Status tone={USE[t.use].tone}>{USE[t.use].word}</Status>
-                {more.map((r) => <p key={r} className="text-sm text-slate-600 dark:text-slate-300">{r}</p>)}
-              </div>
-            );
-          } },
-          { head: "Last used", cell: (t) => <When at={t.last_used_at} /> },
-          { head: "People using it, 7 days", right: true, cell: (t) => `${count(t.people_used_7d)} of ${count(t.people)}` },
-          ...(billed ? [
-            { head: "Billing", cell: (t: OpsTenant) => <BillingState money={t.money} /> },
-            { head: "Owes", right: true, cell: (t: OpsTenant) => (t.money.balance_ttc ? mad(t.money.balance_ttc) : "Nothing") },
-          ] : []),
-        ]} />
+        <OpsDataTable
+          rows={rows}
+          rowKey={(t) => t.id}
+          empty="No business matches."
+          columns={columns}
+          exportFileName={rows.length ? "mizan-businesses.csv" : undefined}
+          exportRow={(t) => [
+            t.name,
+            USE[t.use].word,
+            t.created_at ?? "",
+            t.last_used_at ?? "",
+            String(t.people_used_7d),
+          ]}
+          onRowClick={(t) => {
+            window.location.assign(`/admin/tenants/${t.id}`);
+          }}
+        />
         <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
           Stopped using it: nobody has used Mizan for 7 days or more. Never started: the account exists, but nobody has ever used it.
         </p>

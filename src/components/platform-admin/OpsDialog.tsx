@@ -8,12 +8,12 @@ import { opsBad, opsBtnDanger, opsBtnGhost, opsBtnPrimary, opsInput } from "@/co
 
 /** The admin's one dialog. It opens outside the page, so it carries the side's colour with it. */
 export function OpsDialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  const { side } = locate(useLocation().pathname);
+  const { group } = locate(useLocation().pathname);
   return (
     <Radix.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Radix.Portal>
         <Radix.Overlay className="fixed inset-0 z-[3000] bg-slate-950/60" />
-        <Radix.Content aria-describedby={undefined} data-side={side}
+        <Radix.Content aria-describedby={undefined} data-nav-group={group.id}
           className={cn("ops fixed left-1/2 top-1/2 z-[3001] max-h-[90dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-5 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100 sm:p-7", wide ? "max-w-2xl" : "max-w-lg")}>
           <div className="mb-4 flex items-start justify-between gap-4">
             <Radix.Title className="text-xl font-bold tracking-tight">{title}</Radix.Title>

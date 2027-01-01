@@ -61,6 +61,7 @@ const InventoryManagement = React.lazy(
 const MenuManagement = React.lazy(() => import("./pages/MenuManagement"));
 const FloorManagement = React.lazy(() => import("./pages/FloorManagement"));
 const Auth = React.lazy(() => import("./pages/Auth"));
+const AccountStatusPage = React.lazy(() => import("./pages/AccountStatusPage"));
 const NotFound = React.lazy(() => import("./pages/NotFound"));
 const Unauthorized = React.lazy(() => import("./pages/Unauthorized"));
 const StaffWhatsAppOnly = React.lazy(() => import("./pages/StaffWhatsAppOnly"));
@@ -72,6 +73,9 @@ const PlatformAdminLayout = React.lazy(
 );
 const PlatformTodayPage = React.lazy(
   () => import("./pages/platform-admin/TodayPage")
+);
+const PlatformSignupsPage = React.lazy(
+  () => import("./pages/platform-admin/SignupsPage")
 );
 const PlatformRevenuePage = React.lazy(
   () => import("./pages/platform-admin/RevenuePage")
@@ -289,6 +293,14 @@ const App = () => {
             <Routes>
               {/* Public Routes for Login/ Signup*/}
               <Route path="/auth" element={<Auth />} />
+              <Route
+                path="/account-status"
+                element={
+                  <ProtectedRoute allowRestrictedAccess>
+                    <AccountStatusPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/unauthorized" element={<Unauthorized />} />
               <Route path="/staff-whatsapp" element={<StaffWhatsAppOnly />} />
               <Route path="/accept-invitation" element={<AcceptInvitation />} />
@@ -317,8 +329,9 @@ const App = () => {
               {/* Platform ops - own login on /admin (not restaurant /auth) */}
               <Route path="/admin" element={<PlatformAdminGate />}>
                 <Route element={<PlatformAdminLayout />}>
-                  <Route index element={<PlatformTodayPage key="business" side="business" />} />
-                  <Route path="technology" element={<PlatformTodayPage key="technology" side="technology" />} />
+                  <Route index element={<PlatformTodayPage />} />
+                  <Route path="technology" element={<Navigate to="/admin" replace />} />
+                  <Route path="signups" element={<PlatformSignupsPage />} />
                   <Route path="tenants" element={<PlatformTenantsPage />} />
                   <Route path="tenants/:id" element={<PlatformTenantDetailPage />} />
                   <Route path="agencies" element={<PlatformAgenciesPage />} />
